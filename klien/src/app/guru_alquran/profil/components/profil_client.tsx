@@ -49,7 +49,7 @@ export default function ProfilePage() {
             if (!token || !storedUser) { window.location.href = '/login'; return; }
             try {
                 const userData = JSON.parse(storedUser);
-                const res = await fetch(`${API_URL}/api/guru_alquran/profil`, { headers: { Authorization: `Bearer ${token}` } }); // ✅ Ganti endpoint sesuai modul
+                const res = await fetch(`${API_URL}/api/guru-al-quran/profil`, { headers: { Authorization: `Bearer ${token}` } }); // ✅ Ganti endpoint sesuai modul
                 let freshData: any = userData;
                 if (res.ok) {
                     const apiResponse = await res.json();
@@ -108,7 +108,7 @@ export default function ProfilePage() {
         if (!token) return;
         setIsSaving(true);
         try {
-            const response = await fetch(`${API_URL}/api/guru_alquran/profil`, { // ✅ Ganti endpoint sesuai modul
+            const response = await fetch(`${API_URL}/api/guru-al-quran/profil`, { // ✅ Ganti endpoint sesuai modul
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ nama_lengkap: formData.nama, email_sekolah: formData.email, niy: formData.niy, nuptk: formData.nuptk, jenis_kelamin: formData.jenisKelamin, no_telepon: formData.telepon, alamat: formData.alamat, tempat_lahir: formData.tempatLahir, tanggal_lahir: formData.tanggalLahir })
@@ -155,7 +155,7 @@ export default function ProfilePage() {
         const formDataUpload = new FormData();
         formDataUpload.append('foto', file);
         try {
-            const response = await fetch(`${API_URL}/api/guru_alquran/upload_foto`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: formDataUpload }); // ✅ Ganti endpoint
+            const response = await fetch(`${API_URL}/api/guru-al-quran/upload_foto`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: formDataUpload }); // ✅ Ganti endpoint
             const result = await response.json();
             if (response.ok && result.fotoPath) {
                 const storedUser = localStorage.getItem('currentUser');

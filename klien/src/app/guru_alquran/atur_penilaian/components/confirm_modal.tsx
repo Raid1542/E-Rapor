@@ -1,9 +1,17 @@
+/*
+ * Nama File: confirm_modal.tsx
+ * Fungsi: Komponen presentasional modal konfirmasi untuk aksi kritis (misal: simpan data).
+ *         Menampilkan judul, pesan, dan tombol aksi (Batal / Ya, Simpan) dengan state loading.
+ *         Didesain agar konsisten dengan tema E-Rapor (gradient oranye, rounded corners).
+ * Pembuat: Raid Aqil Athallah - NIM: 3312401022
+ * Tanggal: 1 Desember 2026
+ */
+
 'use client';
 
-import { ShieldAlert } from 'lucide-react';
+import { X } from 'lucide-react';
 
 const BRAND_GRADIENT = 'linear-gradient(135deg,#c95b08 0%,#e8690a 55%,#f5a623 100%)';
-const CARD_STYLE = { border: '1px solid #ececec', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' };
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -14,26 +22,46 @@ interface ConfirmModalProps {
     isSaving: boolean;
 }
 
-export default function ConfirmModal({ isOpen, onClose, onConfirm, title, message, isSaving }: ConfirmModalProps) {
+export default function ConfirmModal({ 
+    isOpen, 
+    onClose, 
+    onConfirm, 
+    title, 
+    message, 
+    isSaving 
+}: ConfirmModalProps) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 fade-in" onClick={(e) => { if (e.target === e.currentTarget && !isSaving) onClose(); }}>
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 scale-in" style={{ boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
-                        <ShieldAlert size={24} className="text-orange-500" />
-                    </div>
-                    <h3 className="text-base font-bold text-gray-900">{title}</h3>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-[fadeInUp_0.2s_ease]">
+            {/* Backdrop dengan klik untuk menutup (kecuali sedang saving) */}
+            <div 
+                className="absolute inset-0 bg-black/50 backdrop-blur-sm" 
+                onClick={isSaving ? undefined : onClose} 
+            />
+            
+            {/* Konten Modal */}
+            <div className="relative bg-white rounded-2xl w-full max-w-sm p-6 flex flex-col items-center gap-4 shadow-2xl">
+                <div className="text-center w-full">
+                    <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
+                    <p className="text-sm text-gray-500 leading-relaxed whitespace-pre-line">{message}</p>
                 </div>
-                <p className="text-sm text-gray-600 mb-6 whitespace-pre-line">{message}</p>
-                <div className="flex gap-2.5">
-                    <button onClick={onClose} disabled={isSaving} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-colors disabled:opacity-50" style={{ borderColor: '#fde0c8', color: '#7a3a0a', background: '#fff' }}>
+                
+                <div className="flex gap-3 w-full mt-2">
+                    <button 
+                        onClick={onClose} 
+                        disabled={isSaving} 
+                        className="flex-1 py-2.5 rounded-xl text-sm font-bold border-2 transition-all disabled:opacity-50 bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                    >
                         Batal
                     </button>
-                    <button onClick={onConfirm} disabled={isSaving} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2" style={{ background: BRAND_GRADIENT, boxShadow: '0 2px 8px rgba(232,105,10,0.25)' }}>
-                        {isSaving ? <><div className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" /> Menyimpan...</> : 'Ya, Simpan'}
+                    <button 
+                        onClick={onConfirm} 
+                        disabled={isSaving} 
+                        className="flex-1 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:opacity-50 hover:brightness-105" 
+                        style={{ background: BRAND_GRADIENT }}
+                    >
+                        {isSaving ? 'Menyimpan...' : 'Ya, Simpan'}
                     </button>
                 </div>
             </div>

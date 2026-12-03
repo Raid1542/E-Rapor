@@ -1,6 +1,7 @@
 /*
  * Nama File: Sidebar.tsx
  * Fungsi: Komponen sidebar navigasi untuk guru al-quran.
+ *         Tampilan disamakan dengan Guru Bidang Studi (hover, real-time logo, ikon).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 18 November 2026
  */
@@ -8,7 +9,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Home, Users, Settings, ClipboardList, UserCircle, X } from 'lucide-react';
+import { Home, Users, Settings, Edit, UserCircle, X } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
@@ -40,7 +41,7 @@ const SidebarStyles = () => (
 );
 
 interface SidebarProps {
-    user: { id: number; nama_lengkap: string; email_sekolah: string; role: string; };
+    user?: { id: number; nama_lengkap: string; email_sekolah: string; role: string; };
 }
 
 export default function Sidebar({ user }: SidebarProps) {
@@ -50,6 +51,7 @@ export default function Sidebar({ user }: SidebarProps) {
     const [logoUrl, setLogoUrl] = useState<string>('/images/LogoUA.jpg');
     const [schoolName, setSchoolName] = useState<string>('SDIT Ulil Albab');
 
+    // ✅ DISAMAKAN DENGAN GBS: fetch + real-time update logo & nama sekolah
     useEffect(() => {
         const fetchSchoolData = async () => {
             try {
@@ -63,14 +65,33 @@ export default function Sidebar({ user }: SidebarProps) {
                 }
             } catch (error) { console.warn('Gagal fetch data sekolah:', error); }
         };
+
         fetchSchoolData();
+
+        const handleLogoUpdate = (e: Event) => {
+            const customEvent = e as CustomEvent;
+            const logoPath = customEvent.detail?.logoPath;
+            if (logoPath) {
+                setLogoUrl(`${API_BASE_URL}${logoPath}?t=${Date.now()}`);
+            } else {
+                fetchSchoolData();
+            }
+        };
+
+        window.addEventListener('logoUpdated', handleLogoUpdate);
+        window.addEventListener('schoolUpdated', fetchSchoolData);
+
+        return () => {
+            window.removeEventListener('logoUpdated', handleLogoUpdate);
+            window.removeEventListener('schoolUpdated', fetchSchoolData);
+        };
     }, []);
 
     const menuUtama = [{ name: 'Dashboard', url: '/guru_alquran/dashboard', icon: Home }];
     const dataSiswa = [{ name: 'Data Siswa', url: '/guru_alquran/data_siswa', icon: Users }];
     const penilaian = [
         { name: 'Atur Penilaian', url: '/guru_alquran/atur_penilaian', icon: Settings },
-        { name: 'Input Nilai', url: '/guru_alquran/input_nilai', icon: ClipboardList },
+        { name: 'Input Nilai', url: '/guru_alquran/input_nilai', icon: Edit }, // ✅ ikon Edit (sama GBS)
     ];
 
     const toggleSidebar = () => setIsExpanded(!isExpanded);
@@ -78,7 +99,7 @@ export default function Sidebar({ user }: SidebarProps) {
 
     const navBase = 'sb-nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl mb-1 text-sm font-medium';
     const navActive = 'sb-active bg-white text-orange-600 shadow-sm font-semibold';
-    const navInactive = 'text-white hover:bg-white/10 hover:text-white';
+    const navInactive = 'text-white hover:bg-white/15 hover:text-white'; // ✅ /15 (sama GBS)
 
     const renderMenuItem = (item: any, isActive: boolean) => {
         const IconComponent = item.icon;
@@ -123,19 +144,18 @@ export default function Sidebar({ user }: SidebarProps) {
 
             <div className="flex-1 overflow-y-auto px-2 py-4 sb-scrollbar-none">
                 {menuUtama.map((item) => renderMenuItem(item, pathname === item.url))}
-                
+
                 {isExpanded && <p className="sb-fadeIn sb-section-label text-[10px] font-bold tracking-widest text-white/60 uppercase px-4 pt-4 pb-2">Data Siswa</p>}
                 {!isExpanded && <div className="my-3 mx-2 border-t border-white/10" />}
                 {dataSiswa.map((item) => renderMenuItem(item, pathname === item.url))}
-                
+
                 {isExpanded && <p className="sb-fadeIn sb-section-label text-[10px] font-bold tracking-widest text-white/60 uppercase px-4 pt-4 pb-2">Penilaian</p>}
                 {!isExpanded && <div className="my-3 mx-2 border-t border-white/10" />}
                 {penilaian.map((item) => renderMenuItem(item, pathname === item.url))}
 
                 {isExpanded && <p className="sb-fadeIn sb-section-label text-[10px] font-bold tracking-widest text-white/60 uppercase px-4 pt-4 pb-2">Saya</p>}
                 {!isExpanded && <div className="my-3 mx-2 border-t border-white/10" />}
-                
-                {/* ✅ DIPERBAIKI: Menggunakan underscore (_) sesuai nama folder */}
+
                 <button onClick={() => handleNavigation('/guru_alquran/profil')} className={`${navBase} ${pathname === '/guru_alquran/profil' ? navActive : navInactive}`}>
                     <span className={`sb-icon-wrap ${pathname === '/guru_alquran/profil' ? 'sb-icon-active' : 'sb-icon-inactive'}`}>
                         <UserCircle className="w-5 h-5" />

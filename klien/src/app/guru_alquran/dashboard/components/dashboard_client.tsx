@@ -1,14 +1,14 @@
 /*
  * Nama File: dashboard_client.tsx
  * Fungsi: Komponen client-side untuk Dashboard Mandiri Guru Al-Qur'an (FR-46).
- *         Menggunakan data dinamis dari mockDashboardAlquran (Single Source of Truth).
+ *         Menggunakan data dashboard dari backend.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 18 November 2026
  */
 
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
     ChevronRight, Users, Book, TrendingUp,
     Calendar, CheckCircle2, AlertTriangle, X,
@@ -16,13 +16,48 @@ import {
     Clock, Hourglass
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { mockDashboardAlquran } from '@/lib/mockDashboardAlquran';
+import { getWithAuth } from '@/utils/fetchWrapper';
 
-/* ==========================================================================
-   DESIGN TOKENS & STYLES (Identik dengan Guru Kelas)
-   ========================================================================== */
+interface DashboardAlquranData {
+    tahun_ajaran: string;
+    semester: string;
+    status_pts: StatusType;
+    status_pas: StatusType;
+    jenis_penilaian_aktif: 'PTS' | 'PAS' | null;
+    jadwal: { pts: string | null; pas: string | null };
+    total_mapel: number;
+    total_kelompok: number;
+    total_siswa: number;
+    progress_per_mapel: Array<{
+        id_mapel: number;
+        nama_mapel: string;
+        id_kelompok: number;
+        nama_kelompok: string;
+        total_siswa: number;
+        sudah_dinilai: number;
+        belum_dinilai: number;
+        persentase: number;
+    }>;
+    konfigurasi_lengkap: boolean;
+    konfigurasi_detail: {
+        summary: Array<{
+            type: 'missing' | 'gap';
+            title: string;
+            message: string;
+            id_mapel?: number;
+        }>;
+    };
+}
+
+interface DashboardResponse {
+    success?: boolean;
+    message?: string;
+    data?: DashboardAlquranData;
+}
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
 const BRAND_GRADIENT = 'linear-gradient(135deg,#c95b08 0%,#e8690a 55%,#f5a623 100%)';
-const ACCENT = '#e8690a';
 const ACCENT_DARK = '#c95b08';
 const PAGE_BG = { background: '#f6f7f9' };
 const CARD_STYLE = { border: '1px solid #ececec', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' };
@@ -60,6 +95,11 @@ const GlobalStyles = () => (
         .btn-action { transition: box-shadow 0.16s ease, filter 0.14s ease; }
         .btn-action:hover { filter: brightness(1.04); }
         button:focus-visible { outline: 2.5px solid #f5a623; outline-offset: 2px; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #f0c896; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #e8a865; }
+        .scrollbar-thin { scrollbar-width: thin; scrollbar-color: #f0c896 transparent; }
     `}</style>
 );
 
@@ -86,22 +126,74 @@ const StatusBadge = ({ status }: { status: StatusType }) => {
     );
 };
 
-/* ==========================================================================
-   MAIN COMPONENT
-   ========================================================================== */
 export default function DashboardClient() {
-    const dashboard = mockDashboardAlquran;
+    const [dashboard, setDashboard] = useState<DashboardAlquranData | null>(null);
     const [userName, setUserName] = useState('Guru Al-Qur\'an');
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const router = useRouter();
 
-    useEffect(() => {
+    const fetchDashboard = useCallback(async () => {
         try {
-            const userData = localStorage.getItem('currentUser');
-            if (userData) setUserName(JSON.parse(userData).nama_lengkap || 'Guru Al-Qur\'an');
-        } catch (e) { console.error('Gagal parse user:', e); }
-    }, []);
+            const response = await getWithAuth(`${API_BASE_URL}/api/guru-al-quran/dashboard`);
+            if (response.status === 401) {
+                router.replace('/');
+                return;
+            }
 
-    // ✅ HITUNG DINAMIS: Rata-rata progress dari semua mapel x kelompok
+            const result = await response.json().catch(() => null) as DashboardResponse | null;
+            if (!response.ok || !result?.success || !result.data) {
+                throw new Error(result?.message || `Gagal memuat dashboard (HTTP ${response.status})`);
+            }
+            try {
+                const userData = localStorage.getItem('currentUser');
+                if (userData) setUserName(JSON.parse(userData).nama_lengkap || 'Guru Al-Qur\'an');
+            } catch (userError) {
+                console.error('Gagal parse user:', userError);
+            }
+            setDashboard(result.data);
+        } catch (fetchError) {
+            console.error('Gagal memuat dashboard guru Al-Qur\'an:', fetchError);
+            setError(fetchError instanceof Error ? fetchError.message : 'Tidak dapat memuat data dashboard.');
+        } finally {
+            setLoading(false);
+        }
+    }, [router]);
+
+    useEffect(() => {
+        void Promise.resolve().then(fetchDashboard);
+    }, [fetchDashboard]);
+
+    if (loading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center" style={PAGE_BG}>
+                <p className="text-sm font-semibold" style={{ color: ACCENT_DARK }}>Memuat dashboard...</p>
+            </div>
+        );
+    }
+
+    if (error || !dashboard) {
+        return (
+            <div className="flex min-h-screen items-center justify-center p-8" style={PAGE_BG}>
+                <div className="max-w-lg rounded-2xl bg-white p-8 text-center shadow-sm" role="alert">
+                    <p className="mb-2 text-lg font-bold text-gray-900">Dashboard tidak dapat dimuat</p>
+                    <p className="mb-5 text-sm text-gray-500">{error || 'Data dashboard tidak tersedia.'}</p>
+                    <button
+                        onClick={() => {
+                            setLoading(true);
+                            setError(null);
+                            void fetchDashboard();
+                        }}
+                        className="rounded-xl px-4 py-2 text-sm font-bold text-white"
+                        style={{ background: BRAND_GRADIENT }}
+                    >
+                        Coba Lagi
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     const overallProgress = Math.round(
         dashboard.progress_per_mapel.reduce((acc, curr) => acc + curr.persentase, 0) / (dashboard.progress_per_mapel.length || 1)
     );
@@ -114,14 +206,14 @@ export default function DashboardClient() {
     ];
 
     return (
-        <div className="flex-1 min-h-screen p-8" style={PAGE_BG}>
+        <div className="flex-1 min-h-screen p-3 sm:p-6" style={PAGE_BG}>
             <GlobalStyles />
 
             {/* HEADER */}
             <div className="mb-8 anim-in d1">
                 <div className="flex items-center gap-2 mb-2">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L13.8 8.2L20 10L13.8 11.8L12 18L10.2 11.8L4 10L10.2 8.2L12 2Z" fill={ACCENT_DARK} /></svg>
-                    <span className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT_DARK }}>Dashboard Guru Al-Qur'an</span>
+                    <span className="text-xs font-bold uppercase tracking-widest" style={{ color: ACCENT_DARK }}>Dashboard Guru Al-Qur&apos;an</span>
                 </div>
                 <h1 className="text-2xl font-bold text-gray-900 mb-1">Selamat datang, {userName} 👋</h1>
                 <p className="text-sm text-gray-400">Pantau ringkasan data kelompok bimbingan Anda secara mandiri</p>
@@ -146,7 +238,7 @@ export default function DashboardClient() {
                 })}
             </div>
 
-            {/* PROGRESS PER MAPEL & KELOMPOK (DINAMIS) */}
+            {/* PROGRESS PER MAPEL & KELOMPOK */}
             <div className="section-card bg-white rounded-2xl overflow-hidden mb-6 anim-in d2" style={CARD_STYLE}>
                 <CardHeader
                     icon={<TrendingUp className="w-5 h-5 text-white" />}
@@ -161,34 +253,43 @@ export default function DashboardClient() {
                     }
                 />
                 <div className="p-6 bg-white space-y-4">
-                    {dashboard.progress_per_mapel.map((item, index) => {
-                        const isComplete = item.persentase === 100;
-                        return (
-                            <div key={`${item.id_mapel}-${item.id_kelompok}`} className="item-hover rounded-2xl p-5" style={{ background: '#fafafa', border: '1px solid #ececec' }}>
-                                <div className="flex items-start justify-between gap-3 mb-4">
-                                    <div className="flex items-center gap-4 min-w-0">
-                                        <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{ background: isComplete ? THEME.semantic.success : BRAND_GRADIENT }}>
-                                            {isComplete ? <CheckCircle2 size={20} /> : <BookOpen size={20} />}
+                    {dashboard.progress_per_mapel.length === 0 ? (
+                        <div className="py-12 text-center rounded-2xl flex flex-col items-center gap-2"
+                            style={{ background: '#fafafa', border: '2px dashed #e5e5e5' }}>
+                            <BookOpen size={30} className="text-gray-300" />
+                            <p className="text-sm font-bold text-gray-500">Belum ada kelompok bimbingan</p>
+                            <p className="text-xs text-gray-400">Hubungi admin untuk penugasan kelompok Al-Qur'an.</p>
+                        </div>
+                    ) : (
+                        dashboard.progress_per_mapel.map((item) => {
+                            const isComplete = item.persentase === 100;
+                            return (
+                                <div key={`${item.id_mapel}-${item.id_kelompok}`} className="item-hover rounded-2xl p-5" style={{ background: '#fafafa', border: '1px solid #ececec' }}>
+                                    <div className="flex items-start justify-between gap-3 mb-4">
+                                        <div className="flex items-center gap-4 min-w-0">
+                                            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{ background: isComplete ? THEME.semantic.success : BRAND_GRADIENT }}>
+                                                {isComplete ? <CheckCircle2 size={20} /> : <BookOpen size={20} />}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-base font-bold text-gray-800 truncate">{item.nama_mapel} - {item.nama_kelompok}</p>
+                                                <p className="text-xs text-gray-400">{item.total_siswa} siswa</p>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="text-base font-bold text-gray-800 truncate">{item.nama_mapel} - {item.nama_kelompok}</p>
-                                            <p className="text-xs text-gray-400">{item.total_siswa} siswa</p>
+                                        <div className="text-right flex-shrink-0">
+                                            <p className="text-2xl font-bold" style={{ color: isComplete ? THEME.semantic.success : ACCENT_DARK }}>{item.persentase}%</p>
+                                            <p className="text-[11px] text-gray-400">{isComplete ? 'Selesai' : 'Berjalan'}</p>
                                         </div>
                                     </div>
-                                    <div className="text-right flex-shrink-0">
-                                        <p className="text-2xl font-bold" style={{ color: isComplete ? THEME.semantic.success : ACCENT_DARK }}>{item.persentase}%</p>
-                                        <p className="text-[11px] text-gray-400">{isComplete ? 'Selesai' : 'Berjalan'}</p>
+                                    <div className="h-2.5 rounded-full overflow-hidden bg-gray-100">
+                                        <div className="grow-bar h-full rounded-full" style={{ width: `${item.persentase}%`, background: isComplete ? THEME.semantic.success : BRAND_GRADIENT }} />
                                     </div>
+                                    <p className="text-xs text-gray-400 mt-2">
+                                        {item.sudah_dinilai} dari {item.total_siswa} siswa sudah dinilai
+                                    </p>
                                 </div>
-                                <div className="h-2.5 rounded-full overflow-hidden bg-gray-100">
-                                    <div className="grow-bar h-full rounded-full" style={{ width: `${item.persentase}%`, background: isComplete ? THEME.semantic.success : BRAND_GRADIENT }} />
-                                </div>
-                                <p className="text-xs text-gray-400 mt-2">
-                                    {item.sudah_dinilai} dari {item.total_siswa} siswa sudah dinilai
-                                </p>
-                            </div>
-                        );
-                    })}
+                            );
+                        })
+                    )}
                 </div>
             </div>
 
@@ -251,7 +352,7 @@ export default function DashboardClient() {
                             </div>
                         ) : (
                             <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-thin pr-1">
-                                {dashboard.konfigurasi_detail?.summary.map((item, index) => (
+                                {dashboard.konfigurasi_detail?.summary?.map((item, index) => (
                                     <div key={index} className="p-4 rounded-xl" style={{ background: item.type === 'gap' ? '#fff7e6' : '#fef2f2', border: item.type === 'gap' ? '1px solid #ffc080' : '1px solid #fca5a5' }}>
                                         <div className="flex items-start gap-3">
                                             {item.type === 'gap' ? <AlertTriangle size={16} style={{ color: '#f59e0b' }} className="flex-shrink-0 mt-0.5" /> : <X size={16} className="text-red-500 flex-shrink-0 mt-0.5" />}

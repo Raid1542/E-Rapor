@@ -129,8 +129,7 @@ export default function Header({ user: initialUser }: HeaderProps) {
             try {
                 const token = localStorage.getItem('token');
                 if (!token) { setTaLoading(false); return; }
-                // Menggunakan endpoint global atau spesifik modul (sesuaikan dengan backend Bapak)
-                const res = await fetch(`${API_BASE_URL}/api/sekolah/tahun-ajaran/aktif`, { headers: { Authorization: `Bearer ${token}` } });
+                const res = await fetch(`${API_BASE_URL}/api/guru-al-quran/tahun-ajaran/aktif`, { headers: { Authorization: `Bearer ${token}` } });
                 const data = await res.json();
                 if (res.ok && data.success && data.data) {
                     const taData = data.data;

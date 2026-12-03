@@ -67,13 +67,13 @@ export default function UbahPasswordClient() {
         setSaving(true);
         try {
             // ✅ ENDPOINT DISESUAIKAN UNTUK GURU AL-QUR'AN
-            const res = await fetch(`${API_URL}/api/guru_alquran/ganti-password`, {
+            const res = await fetch(`${API_URL}/api/guru-al-quran/ganti-password`, {
                 method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ oldPassword: form.oldPassword, newPassword: form.newPassword }),
             });
             const result = await res.json();
             if (res.ok) {
-                showModal({ type: 'success', title: 'Kata Sandi Diubah!', message: 'Berhasil diperbarui. Anda akan diarahkan ke halaman login.', onConfirm: () => { localStorage.clear(); router.push('/login'); } });
+                showModal({ type: 'success', title: 'Kata Sandi Diubah!', message: 'Berhasil diperbarui. Anda akan diarahkan ke halaman login.', onConfirm: () => { localStorage.clear(); router.push('/'); } });
                 setForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
             } else {
                 setErrors({ oldPassword: result.message || 'Gagal mengubah kata sandi.' });
