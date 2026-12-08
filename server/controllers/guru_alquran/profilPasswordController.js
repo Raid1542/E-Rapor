@@ -1,14 +1,14 @@
-/**
+/*
  * Nama File: profilPasswordController.js
- * Fungsi: Controller profil guru Al-Qur'an (ambil, edit, password, foto)
+ * Fungsi: Controller profil guru Al-Qur'an (ambil, edit, password, foto).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 27 November 2026
+ * Tanggal: 4 Desember 2026
  */
 
 const db = require('../../config/db');
 const hashUtils = require('../../utils/hash');
 
-// Ambil data profil guru Al-Qur'an lengkap
+// Ambil data profil guru Al-Qur'an (user + guru)
 exports.getProfil = async (req, res) => {
     try {
         const userId = req.user.id;
@@ -49,19 +49,10 @@ exports.getProfil = async (req, res) => {
     }
 };
 
-// Update data profil guru Al-Qur'an
+// Update profil guru Al-Qur'an (upsert ke tabel guru)
 exports.editProfil = async (req, res) => {
     try {
-        const {
-            nama_lengkap,
-            niy,
-            nuptk,
-            jenis_kelamin,
-            no_telepon,
-            alamat,
-            tempat_lahir,
-            tanggal_lahir,
-        } = req.body;
+        const { nama_lengkap, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir } = req.body;
 
         if (!nama_lengkap) {
             return res.status(400).json({ success: false, message: 'Nama lengkap wajib diisi' });
@@ -69,58 +60,29 @@ exports.editProfil = async (req, res) => {
 
         const userId = req.user.id;
 
-        // Email sekolah tidak bisa diubah oleh guru Al-Qur'an (hanya admin)
-        await db.execute(
-            'UPDATE user SET nama_lengkap = ? WHERE id_user = ?',
-            [nama_lengkap, userId]
-        );
+        // Email sekolah tidak bisa diubah oleh guru (hanya admin)
+        await db.execute('UPDATE user SET nama_lengkap = ? WHERE id_user = ?', [nama_lengkap, userId]);
 
-        // Cek apakah user ini punya baris di tabel guru
-        const [cekGuru] = await db.execute(
-            'SELECT id_guru FROM guru WHERE user_id = ?',
-            [userId]
-        );
+        // Cek apakah user punya baris di tabel guru
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
 
         if (cekGuru.length > 0) {
             // Sudah ada → UPDATE
             await db.execute(
                 'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
-                [
-                    niy || null,
-                    nuptk || null,
-                    jenis_kelamin || null,
-                    no_telepon || null,
-                    alamat || null,
-                    tempat_lahir || null,
-                    tanggal_lahir || null,
-                    userId,
-                ]
+                [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
             );
         } else {
-            // Belum ada → INSERT (guru alquran mungkin belum punya data di tabel guru)
+            // Belum ada → INSERT
             await db.execute(
                 'INSERT INTO guru (user_id, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [
-                    userId,
-                    niy || null,
-                    nuptk || null,
-                    jenis_kelamin || null,
-                    no_telepon || null,
-                    alamat || null,
-                    tempat_lahir || null,
-                    tanggal_lahir || null,
-                ]
+                [userId, niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null]
             );
         }
 
-        const [userRows] = await db.execute(
-            'SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?',
-            [userId]
-        );
-        const [guruRows] = await db.execute(
-            'SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?',
-            [userId]
-        );
+        // Ambil data terbaru untuk response
+        const [userRows] = await db.execute('SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?', [userId]);
+        const [guruRows] = await db.execute('SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?', [userId]);
 
         const user = {
             id: userRows[0].id_user,
@@ -190,11 +152,8 @@ exports.uploadFotoProfil = async (req, res) => {
         const userId = req.user.id;
         const fotoPath = `/uploads/${req.file.filename}`;
 
-        // Cek apakah user ini punya baris di tabel guru
-        const [cekGuru] = await db.execute(
-            'SELECT id_guru FROM guru WHERE user_id = ?',
-            [userId]
-        );
+        // Cek apakah user punya baris di tabel guru
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
 
         if (cekGuru.length > 0) {
             await db.execute('UPDATE guru SET foto_path = ? WHERE user_id = ?', [fotoPath, userId]);

@@ -13,7 +13,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { CheckCircle2, AlertCircle, WifiOff, ShieldAlert, X, Upload, ImageOff } from 'lucide-react';
 import { useSession } from '@/hooks/useSession';
 import SessionExpiredModal from '@/components/SessionExpiredModal';
@@ -110,39 +110,84 @@ const ActionButton = ({
     </button>
 );
 
-// ─── NOTIF MODAL ──────────────────────────────────────────────────────────────
+// ─── NOTIF MODAL (dengan animasi smooth) ──────────────────────────────────────
 
-type ModalType = 'success' | 'error' | 'warning' | 'network';
-interface ModalConfig { type: ModalType; title: string; message: string; }
+type ModalType = 'success' | 'error' | 'warning' | 'network' | 'confirm';
+interface ModalConfig { type: ModalType; title: string; message: string; onConfirm?: () => void; }
 
 const MODAL_STYLES: Record<ModalType, { iconBg: string; ring: string; icon: React.ReactNode; btn: string }> = {
     success: { iconBg: 'bg-green-50', ring: 'ring-green-100', icon: <CheckCircle2 size={38} className="text-green-500" />, btn: 'bg-green-600 hover:bg-green-700' },
     error: { iconBg: 'bg-red-50', ring: 'ring-red-100', icon: <AlertCircle size={38} className="text-red-500" />, btn: 'bg-red-600 hover:bg-red-700' },
     warning: { iconBg: 'bg-amber-50', ring: 'ring-amber-100', icon: <ShieldAlert size={38} className="text-amber-500" />, btn: 'bg-amber-500 hover:bg-amber-600' },
     network: { iconBg: 'bg-slate-100', ring: 'ring-slate-200', icon: <WifiOff size={38} className="text-slate-500" />, btn: 'bg-slate-600 hover:bg-slate-700' },
+    confirm: { iconBg: 'bg-orange-50', ring: 'ring-orange-100', icon: <ShieldAlert size={38} className="text-orange-500" />, btn: 'bg-orange-600 hover:bg-orange-700' },
 };
 
 const NotifModal = ({ modal, onClose }: { modal: ModalConfig; onClose: () => void }) => {
+    const [entered, setEntered] = useState(false);
+    const [closing, setClosing] = useState(false);
+    const closeTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        setClosing(false);
+        setEntered(false);
+        if (closeTimerRef.current) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
+        const id = requestAnimationFrame(() => setEntered(true));
+        return () => cancelAnimationFrame(id);
+    }, [modal]);
+
+    const open = entered && !closing;
+
+    const handleClose = () => {
+        if (closing) return;
+        setClosing(true);
+        closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            onClose();
+        }, 200);
+    };
+
+    const handleConfirm = () => {
+        modal.onConfirm?.();
+        handleClose();
+    };
+
     const s = MODAL_STYLES[modal.type];
+    const isConfirm = modal.type === 'confirm';
+
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 dg-fadeIn">
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 sm:p-7 flex flex-col items-center gap-3" style={{ boxShadow: '0 20px 50px rgba(0,0,0,0.18)' }}>
-                <div className="dg-scaleIn contents w-full">
-                    <button onClick={onClose} aria-label="Tutup" className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
+        <div className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ease-out ${open ? 'opacity-100' : 'opacity-0'}`}>
+            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={isConfirm ? undefined : handleClose} />
+            <div className={`relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 sm:p-7 flex flex-col items-center gap-3 transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${open ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'}`}>
+                {!isConfirm && (
+                    <button onClick={handleClose} aria-label="Tutup" className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
                         <X size={18} />
                     </button>
-                    <div className={`w-16 h-16 rounded-full ${s.iconBg} flex items-center justify-center ring-8 ${s.ring} dg-pulse`}>
-                        {s.icon}
+                )}
+                <div className={`w-16 h-16 rounded-full ${s.iconBg} flex items-center justify-center ring-8 ${s.ring}`}>
+                    {s.icon}
+                </div>
+                <div className="text-center w-full">
+                    <h3 className="text-lg font-bold text-gray-900 mb-1.5">{modal.title}</h3>
+                    <p className="text-sm text-gray-500 leading-relaxed whitespace-pre-line text-left mt-1">{modal.message}</p>
+                </div>
+                {isConfirm ? (
+                    <div className="flex gap-2.5 w-full">
+                        <button onClick={handleClose} className="flex-1 rounded-xl border-2 border-gray-200 bg-white py-2.5 text-sm font-bold text-gray-600 transition-colors hover:bg-gray-50">
+                            Batal
+                        </button>
+                        <button onClick={handleConfirm} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">
+                            Simpan
+                        </button>
                     </div>
-                    <div className="text-center w-full">
-                        <h3 className="text-lg font-bold text-gray-900 mb-1.5">{modal.title}</h3>
-                        <p className="text-sm text-gray-500 leading-relaxed whitespace-pre-line text-left mt-1">{modal.message}</p>
-                    </div>
-                    <button onClick={onClose} className={`btn-action w-full ${s.btn} text-white font-bold py-2.5 rounded-xl transition-colors text-sm mt-1`}>
+                ) : (
+                    <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className={`btn-action w-full ${s.btn} text-white font-bold py-2.5 rounded-xl transition-colors text-sm mt-1`}>
                         OK, Mengerti
                     </button>
-                </div>
+                )}
             </div>
         </div>
     );
@@ -219,20 +264,55 @@ export default function DataSekolahPage() {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const validTypes = ['image/jpeg', 'image/png', 'image/jpg'];
-            if (!validTypes.includes(file.type)) {
-                showModal({ type: 'warning', title: 'Format Tidak Didukung', message: 'Hanya file .jpg, .jpeg, atau .png yang diizinkan.' });
-                return;
-            }
-            setSelectedFile(file);
-            const reader = new FileReader();
-            reader.onloadend = () => setLogoPreview(reader.result as string);
-            reader.readAsDataURL(file);
-        }
-    };
+    const MAX_LOGO_SIZE = 2 * 1024 * 1024; // 2 MB
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png'];
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png'];
+
+const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 1. Cek ekstensi file
+    const ext = '.' + file.name.split('.').pop()?.toLowerCase();
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        showModal({
+            type: 'warning',
+            title: 'Format File Tidak Didukung',
+            message: `Format file "${ext}" tidak diterima.\n\nHanya file dengan ekstensi berikut yang diizinkan:\n• .jpg\n• .jpeg\n• .png`
+        });
+        e.target.value = '';
+        return;
+    }
+
+    // 2. Cek MIME type
+    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+        showModal({
+            type: 'warning',
+            title: 'Tipe File Tidak Valid',
+            message: `File bukan gambar yang valid.\n\nPastikan file adalah gambar JPG, JPEG, atau PNG.`
+        });
+        e.target.value = '';
+        return;
+    }
+
+    // 3. Cek ukuran file
+    if (file.size > MAX_LOGO_SIZE) {
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        showModal({
+            type: 'warning',
+            title: 'Ukuran File Terlalu Besar',
+            message: `Ukuran file: ${sizeMB} MB\nMaksimal: 2 MB\n\nSilakan kompres gambar terlebih dahulu.`
+        });
+        e.target.value = '';
+        return;
+    }
+
+    // ✅ Lolos semua validasi
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setLogoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+};
 
     const hasChanges = () => {
         return (

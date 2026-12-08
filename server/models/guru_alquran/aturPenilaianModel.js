@@ -1,41 +1,45 @@
-/**
+/*
  * Nama File: aturPenilaianModel.js
  * Fungsi: Model konfigurasi penilaian Guru Al-Qur'an (bobot & kategori).
- *         Mengikuti pola guru_bidang_studi/penilaianKategoriModel.js
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 1 Desember 2026
  */
 
 const db = require('../../config/db');
 
-// ====== KONSTANTA QUERY SQL ======
+// Query: ambil semua komponen penilaian
 const QUERY_GET_KOMPONEN = `
     SELECT id_komponen, nama_komponen, urutan 
     FROM komponen_penilaian 
     ORDER BY urutan ASC
 `;
 
+// Query: ambil bobot per mapel/kelompok/jenis
 const QUERY_GET_BOBOT = `
     SELECT komponen_id, bobot 
     FROM konfigurasi_alquran_bobot 
     WHERE kelompok_id = ? AND mapel_id = ? AND tahun_ajaran_id = ? AND jenis_penilaian = ? AND is_active = 1
 `;
 
+// Query: hapus bobot lama sebelum save baru
 const QUERY_DELETE_BOBOT = `
     DELETE FROM konfigurasi_alquran_bobot 
     WHERE kelompok_id = ? AND mapel_id = ? AND tahun_ajaran_id = ? AND jenis_penilaian = ?
 `;
 
+// Query: cari nama komponen by IDs
 const QUERY_GET_KOMPONEN_BY_IDS = `
     SELECT id_komponen, nama_komponen FROM komponen_penilaian WHERE id_komponen IN (?)
 `;
 
+// Query: insert bobot baru
 const QUERY_INSERT_BOBOT = `
     INSERT INTO konfigurasi_alquran_bobot 
     (kelompok_id, mapel_id, tahun_ajaran_id, jenis_penilaian, komponen_id, bobot, is_active) 
     VALUES (?, ?, ?, ?, ?, ?, 1)
 `;
 
+// Query: ambil kategori per mapel/kelompok/jenis
 const QUERY_GET_KATEGORI = `
     SELECT id_kategori, min_nilai, max_nilai, deskripsi, urutan 
     FROM konfigurasi_alquran_kategori 
@@ -43,6 +47,7 @@ const QUERY_GET_KATEGORI = `
     ORDER BY urutan ASC, min_nilai DESC
 `;
 
+// Query: ambil range kategori untuk cek coverage 0-100
 const QUERY_GET_KATEGORI_COVERAGE = `
     SELECT min_nilai, max_nilai 
     FROM konfigurasi_alquran_kategori 
@@ -50,6 +55,7 @@ const QUERY_GET_KATEGORI_COVERAGE = `
     ORDER BY min_nilai ASC
 `;
 
+// Query: cek overlap range kategori
 const QUERY_CEK_OVERLAP = `
     SELECT id_kategori, min_nilai, max_nilai, deskripsi 
     FROM konfigurasi_alquran_kategori 
@@ -57,41 +63,30 @@ const QUERY_CEK_OVERLAP = `
     AND (? <= max_nilai AND ? >= min_nilai)
 `;
 
+// Query: insert kategori baru
 const QUERY_CREATE_KATEGORI = `
     INSERT INTO konfigurasi_alquran_kategori 
     (kelompok_id, mapel_id, tahun_ajaran_id, jenis_penilaian, min_nilai, max_nilai, deskripsi, urutan, is_active) 
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
 `;
 
+// Query: update kategori
 const QUERY_UPDATE_KATEGORI = `
     UPDATE konfigurasi_alquran_kategori 
     SET min_nilai = ?, max_nilai = ?, deskripsi = ?, updated_at = NOW() 
     WHERE id_kategori = ?
 `;
 
+// Query: delete kategori by ID
 const QUERY_DELETE_KATEGORI = `DELETE FROM konfigurasi_alquran_kategori WHERE id_kategori = ?`;
 
-const QUERY_DELETE_BATCH_KATEGORI = `
-    DELETE FROM konfigurasi_alquran_kategori 
-    WHERE mapel_id = ? AND kelompok_id = ? AND tahun_ajaran_id = ? AND jenis_penilaian = ?
-`;
-
-const QUERY_INSERT_BATCH_KATEGORI = `
-    INSERT INTO konfigurasi_alquran_kategori 
-    (mapel_id, kelompok_id, tahun_ajaran_id, jenis_penilaian, min_nilai, max_nilai, deskripsi, urutan, is_active) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-`;
-
+// Query: ambil periode tahun ajaran aktif
 const QUERY_GET_PERIODE_AKTIF = `
     SELECT id_tahun_ajaran, id_tahun_ajaran_induk, semester, status_pts, status_pas
     FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1
 `;
 
-// ====== 1. KOMPONEN PENILAIAN ======
-/**
- * Ambil semua komponen penilaian (UH1-5, PTS, PAS).
- * Mengikuti pola getAllKomponenPenilaian di GBS.
- */
+// Ambil semua komponen penilaian (UH1-5, PTS, PAS)
 exports.getKomponenPenilaian = async () => {
     try {
         const [rows] = await db.execute(QUERY_GET_KOMPONEN);
@@ -101,7 +96,7 @@ exports.getKomponenPenilaian = async () => {
     }
 };
 
-// ====== 2. BOBOT PENILAIAN ======
+// Ambil bobot per mapel/kelompok/jenis
 exports.getBobot = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian) => {
     try {
         const [rows] = await db.execute(QUERY_GET_BOBOT, [kelompokId, mapelId, tahunAjaranId, jenisPenilaian]);
@@ -111,11 +106,7 @@ exports.getBobot = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian) =>
     }
 };
 
-/**
- * Simpan bobot dengan transaksi.
- * UH1-5 ikut jenis yang sedang di-set (PTS atau PAS).
- * PTS selalu jenis='PTS', PAS selalu jenis='PAS'.
- */
+// Simpan bobot dengan transaksi (UH ikut jenis yang di-set, PTS/PAS tetap)
 exports.saveBobot = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian, bobotList) => {
     const connection = await db.getConnection();
     try {
@@ -133,18 +124,11 @@ exports.saveBobot = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian, b
 
         for (const b of bobotList) {
             const namaKomponen = komponenMap.get(b.komponen_id) || '';
-            
-            // FIX: UH1-5 ikut jenis yang sedang di-set (mirip GBS)
             let jenisKomponen;
-            if (/^PTS$/i.test(namaKomponen)) {
-                jenisKomponen = 'PTS';
-            } else if (/^PAS$/i.test(namaKomponen)) {
-                jenisKomponen = 'PAS';
-            } else {
-                // UH1-5 → ikut jenis yang sedang di-set
-                jenisKomponen = jenisPenilaian || 'PTS';
-            }
-            
+            if (/^PTS$/i.test(namaKomponen)) jenisKomponen = 'PTS';
+            else if (/^PAS$/i.test(namaKomponen)) jenisKomponen = 'PAS';
+            else jenisKomponen = jenisPenilaian || 'PTS'; // UH ikut jenis yang di-set
+
             await connection.execute(QUERY_INSERT_BOBOT, [
                 kelompokId, mapelId, tahunAjaranId, jenisKomponen, b.komponen_id, parseFloat(b.bobot)
             ]);
@@ -160,7 +144,7 @@ exports.saveBobot = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian, b
     }
 };
 
-// ====== 3. KATEGORI NILAI ======
+// Ambil kategori per mapel/kelompok/jenis
 exports.getKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian) => {
     try {
         const [rows] = await db.execute(QUERY_GET_KATEGORI, [kelompokId, mapelId, tahunAjaranId, jenisPenilaian]);
@@ -170,6 +154,7 @@ exports.getKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian)
     }
 };
 
+// Insert kategori baru
 exports.createKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian, minNilai, maxNilai, deskripsi, urutan) => {
     try {
         const [result] = await db.execute(QUERY_CREATE_KATEGORI, [
@@ -181,6 +166,7 @@ exports.createKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPenilai
     }
 };
 
+// Update kategori by ID
 exports.updateKategori = async (id, minNilai, maxNilai, deskripsi) => {
     try {
         await db.execute(QUERY_UPDATE_KATEGORI, [Math.round(minNilai), Math.round(maxNilai), deskripsi, id]);
@@ -189,6 +175,7 @@ exports.updateKategori = async (id, minNilai, maxNilai, deskripsi) => {
     }
 };
 
+// Delete kategori by ID
 exports.deleteKategori = async (id) => {
     try {
         await db.execute(QUERY_DELETE_KATEGORI, [id]);
@@ -197,7 +184,7 @@ exports.deleteKategori = async (id) => {
     }
 };
 
-// ====== 4. VALIDASI ======
+// Cek overlap range kategori (excludeId opsional untuk update)
 exports.cekOverlapKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian, minNilai, maxNilai, excludeId = null) => {
     try {
         let query = QUERY_CEK_OVERLAP;
@@ -213,14 +200,13 @@ exports.cekOverlapKategori = async (kelompokId, mapelId, tahunAjaranId, jenisPen
     }
 };
 
+// Cek coverage range 0-100 (return gaps yang belum tercover)
 exports.cekCoverage0to100 = async (kelompokId, mapelId, tahunAjaranId, jenisPenilaian) => {
     try {
         const [rows] = await db.execute(QUERY_GET_KATEGORI_COVERAGE, [kelompokId, mapelId, tahunAjaranId, jenisPenilaian]);
         const gaps = [];
 
-        if (rows.length === 0) {
-            return { covered: false, gaps: ['0-100'] };
-        }
+        if (rows.length === 0) return { covered: false, gaps: ['0-100'] };
 
         const nums = rows.map(r => ({
             min: Math.round(parseFloat(r.min_nilai)),
@@ -243,7 +229,7 @@ exports.cekCoverage0to100 = async (kelompokId, mapelId, tahunAjaranId, jenisPeni
     }
 };
 
-// ====== 5. PERIODE AKTIF ======
+// Ambil periode tahun ajaran aktif + jenis penilaian aktif
 exports.getPeriodeAktif = async () => {
     try {
         const [rows] = await db.execute(QUERY_GET_PERIODE_AKTIF);

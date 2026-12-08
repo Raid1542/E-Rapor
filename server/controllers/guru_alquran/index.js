@@ -10,5 +10,5 @@ module.exports = {
     ...require("./dashboardController"),
     ...require('./kelompokController'),
     ...require('./aturPenilaianController'),
-    ...require('./nilaiAlquranController'),
+    ...require('./nilai/nilaiAlquranController'),
 };

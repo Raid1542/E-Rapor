@@ -6,7 +6,7 @@
  */
 
 import { Metadata } from 'next';
-import InputNilaiForm from './components/input_nilai_client';
+import InputNilaiForm from './input_nilai_client';
 
 export const metadata: Metadata = {
     title: 'Input Nilai',

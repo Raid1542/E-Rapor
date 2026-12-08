@@ -1,76 +1,63 @@
 /*
  * Nama File: globals.css
- * Fungsi: Stylesheet global (font Poppins, tema light/dark, Tailwind config)
+ * Fungsi: Stylesheet global — font Poppins, Tailwind, base styles.
+ *         TANPA !important (biar Tailwind classes berlaku).
  * Pembuat: Frima Rizky Lianda - NIM: 3312401016
- * Tanggal: 10 Juli 2026
+ * Refactor: Raid Aqil Athallah - NIM: 3312401022
+ * Tanggal: 5 Desember 2026
  */
 
-/* Import font Poppins dari Google Fonts */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
-
-/* Import Tailwind CSS framework */
 @import "tailwindcss";
 
-/* Variabel CSS untuk tema light mode (default) */
 :root {
     --background: #ffffff;
     --foreground: #171717;
     --input-bg: #ffffff;
     --input-text: #171717;
+    --input-border: #d1d5db;
+    --input-focus: #f97316;
 }
 
-/* Mapping variabel CSS ke konfigurasi tema Tailwind */
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: var(--font-geist-mono);
+    --font-mono: ui-monospace, 'SF Mono', 'Monaco', 'Cascadia Code', 'Courier New', monospace;
 }
 
-/* Override variabel CSS untuk dark mode */
-@media (prefers-color-scheme: dark) {
-    :root {
-        --background: #0a0a0a;
-        --foreground: #ededed;
-        
-        /* PERBAIKAN: Paksa input tetap background putih dan teks hitam di dark mode */
-        --input-bg: #ffffff;
-        --input-text: #171717;
-    }
-}
-
-/* Style dasar untuk elemen body */
 body {
-    /* Visual & Box Model */
     background: var(--background);
-    
-    /* Tipografi */
     color: var(--foreground);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
 }
 
-/* PERBAIKAN: Pastikan input, select, dan textarea memiliki warna yang konsisten */
-input,
-select,
-textarea {
-    /* !important digunakan untuk mengalahkan style inline dari Tailwind (seperti bg-orange-50/40) */
-    background-color: var(--input-bg) !important;
-    color: var(--input-text) !important;
-    border: 0.0625rem solid #d1d5db; /* gray-300 */
+input, select, textarea {
+    background-color: var(--input-bg);
+    color: var(--input-text);
+    border: 1px solid var(--input-border);
+    font-family: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* Placeholder text agar tetap terlihat di kedua mode */
-input::placeholder,
-textarea::placeholder,
-select::placeholder {
-    color: #9ca3af; /* gray-400 */
+input::placeholder, textarea::placeholder {
+    color: #9ca3af;
+    opacity: 1;
 }
 
-/* Fokus state untuk aksesibilitas */
-input:focus,
-select:focus,
-textarea:focus {
+input:focus, select:focus, textarea:focus {
     outline: none;
-    border-color: #f97316; /* orange-500 */
-    box-shadow: 0 0 0 0.1875rem rgba(249, 115, 22, 0.1);
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+::selection {
+    background: rgba(249, 115, 22, 0.2);
+    color: #171717;
 }

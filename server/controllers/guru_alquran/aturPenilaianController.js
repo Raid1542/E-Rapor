@@ -1,9 +1,8 @@
-/**
+/*
  * Nama File: aturPenilaianController.js
  * Fungsi: Controller CRUD konfigurasi penilaian Guru Al-Qur'an (bobot & kategori).
- *         Mengikuti pola guru_bidang_studi/penilaianBobotController.js & penilaianKategoriController.js
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 1 Desember 2026
+ * Tanggal: 4 Desember 2026
  */
 
 const model = require("../../models/guru_alquran/aturPenilaianModel");
@@ -11,15 +10,25 @@ const db = require("../../config/db");
 
 const MAX_CHAR_DESKRIPSI = 200;
 
-// ====== VALIDATION HELPERS ======
-const cekAksesKelompok = async (userId, kelompokId, tahunAjaranId) => {
+// Cek akses guru ke kelompok
+const cekAksesKelompok = async (userId, kelompokId, tahunAjaranIndukId) => {
     const [rows] = await db.execute(
-        `SELECT id_kelompok FROM kelompok_alquran WHERE id_kelompok = ? AND user_id = ? AND tahun_ajaran_id = ?`,
-        [kelompokId, userId, tahunAjaranId]
+        `SELECT id_kelompok FROM kelompok_alquran 
+         WHERE id_kelompok = ? AND user_id = ? AND id_tahun_ajaran_induk = ?`,
+        [kelompokId, userId, tahunAjaranIndukId]
     );
     return rows.length > 0;
 };
 
+// Cek status periode aktif (untuk guard bobot PTS)
+const getPeriodeStatusAktif = async () => {
+    const [rows] = await db.execute(
+        `SELECT status_pts, status_pas FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1`
+    );
+    return rows[0] || null;
+};
+
+// Validasi 1 item bobot
 const validateBobotItem = (b) => {
     if (!b.komponen_id || b.bobot === undefined) {
         return { valid: false, message: 'Data bobot tidak lengkap' };
@@ -31,13 +40,14 @@ const validateBobotItem = (b) => {
     return { valid: true };
 };
 
+// Validasi total bobot = 100%
 const validateTotalBobot = (bobotList) => {
     const total = bobotList.reduce((sum, b) => sum + (parseFloat(b.bobot) || 0), 0);
     const valid = Math.abs(total - 100) <= 0.01;
     return { valid, total, message: valid ? '' : `Total bobot harus tepat 100%. Saat ini: ${total.toFixed(2)}%` };
 };
 
-// ====== 1. GET /komponen ======
+// GET /komponen — ambil semua komponen penilaian
 exports.getKomponenPenilaian = async (req, res) => {
     try {
         const komponen = await model.getKomponenPenilaian();
@@ -48,7 +58,7 @@ exports.getKomponenPenilaian = async (req, res) => {
     }
 };
 
-// ====== 2. GET /bobot ======
+// GET /bobot — ambil bobot per mapel/kelompok/jenis
 exports.getBobot = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
@@ -64,7 +74,6 @@ exports.getBobot = async (req, res) => {
         const bobotMap = new Map();
         bobotRows.forEach((b) => bobotMap.set(b.komponen_id, parseFloat(b.bobot) || 0));
 
-        // Pola GBS: return data apa adanya, tidak di-override
         const data = komponenList.map((k) => ({
             komponen_id: k.id_komponen,
             nama_komponen: k.nama_komponen,
@@ -78,18 +87,31 @@ exports.getBobot = async (req, res) => {
     }
 };
 
-// ====== 3. PUT /bobot ======
+// PUT /bobot — simpan bobot (guard: tolak save PTS saat periode PTS aktif)
 exports.updateBobot = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const jenisPenilaian = req.jenisPenilaian;
         const tahunAjaranId = req.idSemesterAktif;
+        const tahunAjaranIndukId = req.idTahunAjaranInduk;
         const userId = req.user.id;
         const bobotList = req.body.bobot || req.body;
 
-        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranId);
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
         if (!hasAccess) {
             return res.status(403).json({ success: false, message: "Akses ditolak. Kelompok bukan milik Anda." });
+        }
+
+        // Guard: tolak save bobot PTS saat periode PTS aktif
+        if (jenisPenilaian === 'PTS') {
+            const periode = await getPeriodeStatusAktif();
+            if (periode && periode.status_pts === 'aktif') {
+                return res.status(403).json({
+                    success: false,
+                    code: 'PTS_BOBOT_LOCKED',
+                    message: 'Bobot PTS terkunci saat periode PTS aktif. Sistem otomatis menetapkan PTS = 100%.'
+                });
+            }
         }
 
         if (!Array.isArray(bobotList) || bobotList.length === 0) {
@@ -114,7 +136,7 @@ exports.updateBobot = async (req, res) => {
     }
 };
 
-// ====== 4. GET /kategori ======
+// GET /kategori — ambil kategori + coverage 0-100
 exports.getKategori = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
@@ -124,7 +146,6 @@ exports.getKategori = async (req, res) => {
         const kategori = await model.getKategori(kelompokId, mapelId, tahunAjaranId, jenisPenilaian);
         const coverage = await model.cekCoverage0to100(kelompokId, mapelId, tahunAjaranId, jenisPenilaian);
 
-        // FIX: Parse string DECIMAL → number integer
         const cleanKategori = kategori.map(k => ({
             ...k,
             min_nilai: Math.round(parseFloat(k.min_nilai)),
@@ -143,16 +164,17 @@ exports.getKategori = async (req, res) => {
     }
 };
 
-// ====== 5. POST /kategori ======
+// POST /kategori — tambah 1 kategori
 exports.createKategori = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const jenisPenilaian = req.jenisPenilaian;
         const tahunAjaranId = req.idSemesterAktif;
+        const tahunAjaranIndukId = req.idTahunAjaranInduk;
         const userId = req.user.id;
         const { min_nilai, max_nilai, deskripsi, urutan } = req.body;
 
-        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranId);
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
         if (!hasAccess) {
             return res.status(403).json({ success: false, message: "Akses ditolak. Kelompok bukan milik Anda." });
         }
@@ -185,17 +207,18 @@ exports.createKategori = async (req, res) => {
     }
 };
 
-// ====== 6. PUT /kategori/:id ======
+// PUT /kategori/:id — update 1 kategori
 exports.updateKategori = async (req, res) => {
     try {
         const { id } = req.params;
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const jenisPenilaian = req.jenisPenilaian;
         const tahunAjaranId = req.idSemesterAktif;
+        const tahunAjaranIndukId = req.idTahunAjaranInduk;
         const userId = req.user.id;
         const { min_nilai, max_nilai, deskripsi } = req.body;
 
-        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranId);
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
         if (!hasAccess) {
             return res.status(403).json({ success: false, message: "Akses ditolak. Kelompok bukan milik Anda." });
         }
@@ -226,16 +249,17 @@ exports.updateKategori = async (req, res) => {
     }
 };
 
-// ====== 7. DELETE /kategori/:id ======
+// DELETE /kategori/:id — hapus 1 kategori
 exports.deleteKategori = async (req, res) => {
     try {
         const { id } = req.params;
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const jenisPenilaian = req.jenisPenilaian;
         const tahunAjaranId = req.idSemesterAktif;
+        const tahunAjaranIndukId = req.idTahunAjaranInduk;
         const userId = req.user.id;
 
-        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranId);
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
         if (!hasAccess) {
             return res.status(403).json({ success: false, message: "Akses ditolak. Kelompok bukan milik Anda." });
         }
@@ -248,16 +272,17 @@ exports.deleteKategori = async (req, res) => {
     }
 };
 
-// ====== 8. POST /kategori-batch ======
+// POST /kategori-batch — simpan semua kategori sekaligus (delete + insert ulang)
 exports.saveBatchKategori = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const jenisPenilaian = req.jenisPenilaian;
         const tahunAjaranId = req.idSemesterAktif;
+        const tahunAjaranIndukId = req.idTahunAjaranInduk;
         const userId = req.user.id;
         const { categories } = req.body;
 
-        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranId);
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
         if (!hasAccess) {
             return res.status(403).json({ success: false, message: "Akses ditolak. Kelompok bukan milik Anda." });
         }
@@ -266,6 +291,7 @@ exports.saveBatchKategori = async (req, res) => {
             return res.status(400).json({ success: false, message: "Data kategori tidak valid" });
         }
 
+        // Validasi per kategori
         for (let i = 0; i < categories.length; i++) {
             const cat = categories[i];
             const minNilai = Math.round(parseFloat(cat.min_nilai));
@@ -279,7 +305,7 @@ exports.saveBatchKategori = async (req, res) => {
             if (cat.deskripsi.trim().length > MAX_CHAR_DESKRIPSI) return res.status(400).json({ success: false, message: `Kategori ${i + 1}: Deskripsi maksimal ${MAX_CHAR_DESKRIPSI} karakter` });
         }
 
-        // FIX: Overlap check yang benar (allow boundary sama)
+        // Cek overlap antar kategori
         for (let i = 0; i < categories.length; i++) {
             for (let j = i + 1; j < categories.length; j++) {
                 const minI = Math.round(parseFloat(categories[i].min_nilai));
@@ -295,11 +321,11 @@ exports.saveBatchKategori = async (req, res) => {
             }
         }
 
+        // Transaction: delete semua → insert ulang
         const connection = await db.getConnection();
         try {
             await connection.beginTransaction();
 
-            // ✅ PAKAI STRING SQL LANGSUNG (bukan konstanta)
             await connection.execute(
                 `DELETE FROM konfigurasi_alquran_kategori 
                  WHERE mapel_id = ? AND kelompok_id = ? AND tahun_ajaran_id = ? AND jenis_penilaian = ?`,
@@ -336,7 +362,7 @@ exports.saveBatchKategori = async (req, res) => {
     }
 };
 
-// ====== 9. GET /periode-aktif ======
+// GET /periode-aktif — ambil info periode tahun ajaran aktif
 exports.getPeriodeAktif = async (req, res) => {
     try {
         const periode = await model.getPeriodeAktif();
