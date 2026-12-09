@@ -6,7 +6,7 @@
  */
 
 import { Metadata } from 'next';
-import DataSiswaClient from './components/data_siswa_client';
+import DataSiswaClient from './data_siswa_client';
 
 export const metadata: Metadata = {
     title: 'Data Siswa Kelompok',

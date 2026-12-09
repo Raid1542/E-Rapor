@@ -7,7 +7,7 @@
  */
 
 import { Metadata } from 'next';
-import ProfilePage from './components/profil_client'; // Pastikan nama file ini sesuai
+import ProfilePage from './profil_client'; // Pastikan nama file ini sesuai
 
 export const metadata: Metadata = {
     title: 'Profil Saya | E-Rapor SDIT Ulil Albab',
