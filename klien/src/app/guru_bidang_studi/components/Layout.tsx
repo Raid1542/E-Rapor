@@ -1,61 +1,60 @@
 /*
  * Nama File: Layout.tsx
- * Fungsi: Komponen klien layout untuk guru bidang studi, mencakup sidebar navigasi, header profil, dan area konten utama.
- * Pembuat: Frima Rizky Lianda - NIM: 3312401016
+ * Fungsi: Layout wrapper yang menggabungkan Sidebar, Header, Footer, dan konten halaman.
+ * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Header from './Header';
-import Sidebar from './Sidebar';
-import Footer from './Footer';
+import { useState, useEffect } from "react";
+import Sidebar from "./Sidebar";
+import Header from "./Header";
+import Footer from "./Footer";
 
-/* Interface: Data pengguna untuk localStorage dan komponen header */
 interface UserData {
     id: number;
     nama_lengkap: string;
     email_sekolah: string;
     role: string;
-    subject?: string;
 }
 
-/* Komponen utama layout guru bidang studi */
-export default function GuruBidangStudiLayout({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
+export default function GuruBidangStudiLayout({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<UserData | null>(null);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    // Muat data pengguna dari localStorage saat komponen dimuat
     useEffect(() => {
         try {
-            const userData = localStorage.getItem('currentUser');
-            if (userData) {
-                setUser(JSON.parse(userData));
-            }
-        } catch (error) {
-            console.error('Gagal memuat data pengguna:', error);
-            setUser(null);
-        }
+            const userData = localStorage.getItem("currentUser");
+            if (userData) setUser(JSON.parse(userData));
+        } catch { setUser(null); }
     }, []);
 
-    // Tampilkan loading state jika data pengguna belum tersedia
+    // Kunci scroll body saat drawer mobile terbuka
+    useEffect(() => {
+        document.body.style.overflow = sidebarOpen ? "hidden" : "";
+        return () => { document.body.style.overflow = ""; };
+    }, [sidebarOpen]);
+
     if (!user) {
         return (
-            <div className="flex items-center justify-center min-h-screen bg-gray-50">
-                Loading...
+            <div className="flex min-h-screen items-center justify-center bg-orange-50">
+                <div className="text-center">
+                    <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-orange-200 border-t-orange-500" />
+                    <p className="text-sm font-semibold text-orange-700">Memuat data...</p>
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="flex h-screen bg-gray-50">
-            <Sidebar />
-            <div className="flex flex-col flex-1 overflow-hidden">
-                <Header user={user} />
+        <div className="flex h-screen overflow-hidden bg-gray-50">
+            <Sidebar user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+            <div className={`fixed inset-0 z-40 bg-black/25 transition-opacity duration-300 lg:hidden ${sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"}`} onClick={() => setSidebarOpen(false)} aria-hidden="true" />
+
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                <Header user={user} onMenuClick={() => setSidebarOpen(true)} />
                 <main className="flex-1 overflow-y-auto">{children}</main>
                 <Footer />
             </div>

@@ -1,16 +1,14 @@
 /*
  * Nama File: bobot_tab.tsx
- * Fungsi: Tab Bobot — input bobot per komponen + progress bar total.
+ * Fungsi: Tab Bobot — input bobot per komponen & progress total (dumb component).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 10 Desember 2026
  */
 
 "use client";
 
-import { useRef } from "react";
 import { TrendingUp, Info, Save } from "lucide-react";
-import { API, getHeaders, parseBackendError, KomponenPenilaian, BobotItem } from "./ui";
-import NotifModal, { ModalConfig } from "./notif_modal";
+import { KomponenPenilaian, BobotItem } from "./types";
 
 interface BobotTabProps {
     selectedKelompok: number | null;
@@ -25,14 +23,9 @@ interface BobotTabProps {
     isSaving: boolean;
     totalBobot: number;
     isBobotValid: boolean;
-    setModal: (cfg: ModalConfig | null) => void;
 }
 
-const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200";
-
-export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif, isReadOnly, komponenList, bobotList, bobotLoading, onBobotChange, onSave, isSaving, totalBobot, isBobotValid, setModal }: BobotTabProps) => {
-    const initialBobotListRef = useRef<BobotItem[]>(bobotList);
-
+export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif, isReadOnly, komponenList, bobotList, bobotLoading, onBobotChange, onSave, isSaving, totalBobot, isBobotValid }: BobotTabProps) => {
     if (selectedKelompok === null || selectedMapel === null) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-12 text-center">
@@ -41,7 +34,6 @@ export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif,
             </div>
         );
     }
-
     const isPTSActive = jenisPenilaianAktif === "PTS";
 
     return (
@@ -51,11 +43,10 @@ export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif,
                     <Info size={18} className="mt-0.5 flex-shrink-0 text-orange-700" />
                     <div>
                         <p className="mb-1 text-sm font-bold text-orange-800">Periode PTS Sedang Aktif</p>
-                        <p className="text-xs text-gray-600">Sistem otomatis menetapkan <strong>PTS = 100%</strong>. Anda tidak perlu mengatur bobot manual.</p>
+                        <p className="text-xs text-gray-600">Sistem otomatis menetapkan <strong>PTS = 100%</strong>. Tidak perlu atur bobot manual.</p>
                     </div>
                 </div>
             )}
-
             {bobotLoading ? (
                 <div className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
@@ -76,7 +67,7 @@ export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif,
                                     <p className="text-sm font-bold text-gray-900">{komponen?.nama_komponen || "Komponen"}</p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <input type="text" inputMode="decimal" pattern="[0-9]*" value={displayBobot}
+                                    <input type="text" inputMode="decimal" value={displayBobot}
                                         onChange={(e) => { if (isEditable) { const v = e.target.value; if (v === "" || /^\d*\.?\d*$/.test(v)) onBobotChange(bobot.komponen_id, v); } }}
                                         onBlur={(e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) { if (v < 0) onBobotChange(bobot.komponen_id, "0"); else if (v > 100) onBobotChange(bobot.komponen_id, "100"); } }}
                                         disabled={!isEditable} maxLength={5} readOnly={!isEditable} placeholder="0"
@@ -86,7 +77,6 @@ export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif,
                             </div>
                         );
                     })}
-
                     <div className={`mt-4 rounded-xl border p-5 ${isBobotValid ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"}`}>
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -104,11 +94,20 @@ export const BobotTab = ({ selectedKelompok, selectedMapel, jenisPenilaianAktif,
                             {isBobotValid ? "✓ Bobot sudah tepat 100%" : `Total harus tepat 100% (saat ini ${totalBobot.toFixed(2)}%)`}
                         </p>
                     </div>
-
                     {!isPTSActive && !isReadOnly && (
                         <div className="mt-4 flex justify-end border-t border-gray-100 pt-4">
                             <button onClick={onSave} disabled={isSaving || !isBobotValid} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50">
-                                {isSaving ? (<><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Menyimpan...</>) : (<><Save size={16} /> Simpan Bobot</>)}
+                                {isSaving ? (
+                                    <>
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                        Menyimpan...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Save size={16} />
+                                        Simpan Bobot
+                                    </>
+                                )}
                             </button>
                         </div>
                     )}

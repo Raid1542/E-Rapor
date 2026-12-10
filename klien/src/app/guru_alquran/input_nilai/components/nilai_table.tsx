@@ -47,7 +47,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                         <tr className="bg-gradient-to-r from-orange-600 to-orange-500">
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">No.</th>
                             <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-white">Nama Siswa</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
+<th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NISN</th>
                             {komponenSorted.map((k) => {
                                 const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);
@@ -81,7 +81,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                                     <tr key={siswa.id} className="transition-colors duration-150 hover:bg-orange-50/60">
                                         <td className="px-4 py-3 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
                                         <td className="px-4 py-3"><p className="truncate font-semibold text-gray-900" title={siswa.nama}>{siswa.nama}</p></td>
-                                        <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis}</td>
+<td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis}</td>
                                         <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nisn}</td>
                                         {komponenSorted.map((k) => {
                                             const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);

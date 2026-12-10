@@ -1,20 +1,25 @@
 /*
  * Nama File: atur_penilaian_client.tsx
- * Fungsi: Induk Atur Penilaian — state, fetch, tab kategori & bobot.
+ * Fungsi: Induk Atur Penilaian Al-Qur'an — state, fetch, layout, modal top-level.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 10 Desember 2026
  */
 
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Settings, BookOpen, TrendingUp, Lock, Award, CheckCircle2, AlertCircle } from "lucide-react";
+import { Settings, BookOpen, TrendingUp, Lock, Award, CheckCircle2 } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
 import NotifModal, { ModalConfig } from "./components/notif_modal";
+import { KategoriEditModal } from "./components/modals";
 import { KategoriTab } from "./components/kategori_tab";
 import { BobotTab } from "./components/bobot_tab";
-import { GlobalStyles, API, getHeaders, parseBackendError, MapelItem, KelompokItem, KomponenPenilaian, KategoriItem, BobotItem, CoverageInfo } from "./components/ui";
+import { GlobalStyles } from "./components/ui";
+import {
+    API, getHeaders, parseBackendError, validateBatchKategori, hasBatchChanges,
+    MapelItem, KelompokItem, KomponenPenilaian, KategoriItem, BobotItem, CoverageInfo, BatchKategoriItem,
+} from "./components/types";
 
 export default function AturPenilaianClient() {
     const { showSessionExpired, handleLogout } = useSession();
@@ -46,10 +51,17 @@ export default function AturPenilaianClient() {
     const [bobotLoading, setBobotLoading] = useState(false);
     const [isSavingBobot, setIsSavingBobot] = useState(false);
 
-    // Modal
+    // Modal notif (top level)
     const [modal, setModal] = useState<ModalConfig | null>(null);
     const showModal = useCallback((cfg: ModalConfig) => setModal(cfg), []);
     const closeModal = useCallback(() => setModal(null), []);
+
+    // Modal edit kategori (top level, state di induk)
+    const [showEdit, setShowEdit] = useState(false);
+    const [editClosing, setEditClosing] = useState(false);
+    const [editKategori, setEditKategori] = useState<BatchKategoriItem[]>([]);
+    const [originalKategori, setOriginalKategori] = useState<BatchKategoriItem[]>([]);
+    const [isSaving, setIsSaving] = useState(false);
 
     // Fetch data awal
     useEffect(() => {
@@ -67,22 +79,16 @@ export default function AturPenilaianClient() {
                 ]);
                 if (!periodeRes.ok || !komponenRes.ok || !kelompokRes.ok) {
                     const errRes = !periodeRes.ok ? periodeRes : !komponenRes.ok ? komponenRes : kelompokRes;
-                    const err = await parseBackendError(errRes);
-                    throw new Error(err.message);
+                    const err = await parseBackendError(errRes); throw new Error(err.message);
                 }
                 const [periodeData, komponenData, kelompokData, mapelData] = await Promise.all([periodeRes.json(), komponenRes.json(), kelompokRes.json(), mapelRes.json()]);
                 if (periodeData.success) {
                     const d = periodeData.data;
-                    setStatusPTS(d.status_pts || "nonaktif");
-                    setStatusPAS(d.status_pas || "nonaktif");
-                    setJenisPenilaianAktif(d.jenis_penilaian_aktif || null);
+                    setStatusPTS(d.status_pts || "nonaktif"); setStatusPAS(d.status_pas || "nonaktif"); setJenisPenilaianAktif(d.jenis_penilaian_aktif || null);
                 }
-                setKomponenList(komponenData.data || []);
-                setKelompokList(kelompokData.data || []);
-                setMapelList(mapelData.success ? mapelData.data || [] : []);
-            } catch (err: any) {
-                showModal({ type: "network", title: "Koneksi Gagal", message: err.message || "Gagal memuat data." });
-            } finally { setLoading(false); }
+                setKomponenList(komponenData.data || []); setKelompokList(kelompokData.data || []); setMapelList(mapelData.success ? mapelData.data || [] : []);
+            } catch (err: any) { showModal({ type: "network", title: "Koneksi Gagal", message: err.message || "Gagal memuat data." }); }
+            finally { setLoading(false); }
         };
         fetchData();
     }, [showModal]);
@@ -97,9 +103,8 @@ export default function AturPenilaianClient() {
             const data = await res.json();
             setKategoriList((data.data || []).map((item: any) => ({ ...item, min_nilai: Math.round(parseFloat(item.min_nilai)), max_nilai: Math.round(parseFloat(item.max_nilai)) })));
             setCoverageInfo(data.coverage || null);
-        } catch (err: any) {
-            showModal({ type: "error", title: "Gagal Memuat", message: err.message });
-        } finally { setKategoriLoading(false); }
+        } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
+        finally { setKategoriLoading(false); }
     }, [selectedKelompok, selectedMapel, jenisPenilaianAktif, showModal]);
 
     useEffect(() => { if (activeTab === "kategori") fetchKategori(); }, [activeTab, fetchKategori]);
@@ -113,25 +118,53 @@ export default function AturPenilaianClient() {
                 const res = await fetch(`${API}/atur-penilaian/bobot?mapel_id=${selectedMapel}&kelompok_id=${selectedKelompok}&jenis=${jenisPenilaianAktif || "PTS"}`, { headers: getHeaders() });
                 if (!res.ok) { const err = await parseBackendError(res); throw new Error(err.message); }
                 const result = await res.json();
-                const fullBobot = (result.data || []).map((b: any) => ({ komponen_id: b.komponen_id, bobot: typeof b.bobot === "number" ? b.bobot : parseFloat(b.bobot) || 0 }));
-                setBobotList(fullBobot);
-            } catch (err: any) {
-                showModal({ type: "network", title: "Koneksi Gagal", message: err.message });
-            } finally { setBobotLoading(false); }
+                setBobotList((result.data || []).map((b: any) => ({ komponen_id: b.komponen_id, bobot: typeof b.bobot === "number" ? b.bobot : parseFloat(b.bobot) || 0 })));
+            } catch (err: any) { showModal({ type: "network", title: "Koneksi Gagal", message: err.message }); }
+            finally { setBobotLoading(false); }
         };
         fetchBobot();
     }, [activeTab, selectedKelompok, selectedMapel, jenisPenilaianAktif, showModal]);
 
-    // Handler bobot
-    const handleBobotChange = (komponenId: number, value: string) => {
-        let num = parseFloat(value);
-        if (isNaN(num)) num = 0;
-        if (num < 0) num = 0;
-        if (num > 100) num = 100;
-        num = Math.round(num * 100) / 100;
-        setBobotList((prev) => prev.map((b) => (b.komponen_id === komponenId ? { ...b, bobot: num } : b)));
+    // Handler edit kategori
+    const openEditAll = () => {
+        if (isReadOnly) { showModal({ type: "warning", title: "Mode Baca Saja", message: "Periode penilaian belum aktif atau sudah selesai.\n\nAnda tidak dapat mengedit kategori." }); return; }
+        const existing = kategoriList.map((k) => ({ id: k.id_kategori, min_nilai: Math.round(k.min_nilai), max_nilai: Math.round(k.max_nilai), deskripsi: k.deskripsi, isNew: false })).sort((a, b) => b.max_nilai - a.max_nilai);
+        setEditKategori(existing); setOriginalKategori(JSON.parse(JSON.stringify(existing))); setShowEdit(true);
+    };
+    const closeEdit = () => { setEditClosing(true); setTimeout(() => { setShowEdit(false); setEditClosing(false); setEditKategori([]); setOriginalKategori([]); }, 200); };
+    const addRow = () => setEditKategori((prev) => [...prev, { min_nilai: 0, max_nilai: 100, deskripsi: "", isNew: true }]);
+    const removeRow = (index: number) => setEditKategori((prev) => prev.filter((_, i) => i !== index));
+    const updateRow = (index: number, field: keyof BatchKategoriItem, value: any) => setEditKategori((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
+
+    const openConfirmSave = () => {
+        const v = validateBatchKategori(editKategori);
+        if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
+        if (!hasBatchChanges(editKategori, originalKategori)) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data yang Anda masukkan sama dengan data yang sudah ada." }); return; }
+        showModal({ type: "confirm", title: "Konfirmasi Penyimpanan", message: `Simpan ${editKategori.length} kategori ini?\n\nSemua kategori lama akan dihapus dan diganti.`, onConfirm: executeSaveKategori });
     };
 
+    const executeSaveKategori = async () => {
+        if (selectedMapel === null || selectedKelompok === null) return;
+        setIsSaving(true);
+        try {
+            const res = await fetch(`${API}/atur-penilaian/kategori-batch?mapel_id=${selectedMapel}&kelompok_id=${selectedKelompok}&jenis=${jenisPenilaianAktif || "PTS"}`, {
+                method: "POST", headers: getHeaders(),
+                body: JSON.stringify({ categories: editKategori.map((k) => ({ min_nilai: Math.round(k.min_nilai), max_nilai: Math.round(k.max_nilai), deskripsi: k.deskripsi.trim() })) }),
+            });
+            if (!res.ok) { const err = await parseBackendError(res); throw new Error(err.message); }
+            const result = await res.json();
+            closeEdit();
+            setTimeout(() => showModal({ type: "success", title: "Berhasil Disimpan!", message: result.message || `${editKategori.length} kategori berhasil disimpan.` }), 250);
+            fetchKategori();
+        } catch (err: any) { showModal({ type: "network", title: "Gagal Menyimpan", message: "Gagal menyimpan: " + err.message }); }
+        finally { setIsSaving(false); }
+    };
+
+    // Handler bobot
+    const handleBobotChange = (komponenId: number, value: string) => {
+        let num = parseFloat(value); if (isNaN(num)) num = 0; if (num < 0) num = 0; if (num > 100) num = 100; num = Math.round(num * 100) / 100;
+        setBobotList((prev) => prev.map((b) => (b.komponen_id === komponenId ? { ...b, bobot: num } : b)));
+    };
     const totalBobot = bobotList.reduce((sum, b) => {
         const komponen = komponenList.find((k) => k.id_komponen === b.komponen_id);
         const isPTS = komponen && /^PTS$/i.test(komponen.nama_komponen);
@@ -141,52 +174,33 @@ export default function AturPenilaianClient() {
 
     const openConfirmSaveBobot = () => {
         if (jenisPenilaianAktif === "PTS") { showModal({ type: "warning", title: "Periode PTS Aktif", message: "Bobot tidak dapat diubah saat periode PTS aktif." }); return; }
-        const isUnchanged = bobotList.every((b) => {
-            const initial = bobotList.find((i) => i.komponen_id === b.komponen_id);
-            return initial && Math.abs(b.bobot - initial.bobot) < 0.01;
-        });
-        if (isUnchanged) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Tidak ada data yang diubah." }); return; }
         if (!isBobotValid) { showModal({ type: "warning", title: "Total Bobot Salah", message: `Total bobot harus tepat 100%.\nSaat ini: ${totalBobot.toFixed(2)}%` }); return; }
-        setModal({ type: "confirm", title: "Konfirmasi Penyimpanan", message: "Apakah Anda yakin ingin menyimpan bobot ini?", onConfirm: executeSaveBobot });
+        showModal({ type: "confirm", title: "Konfirmasi Penyimpanan", message: "Apakah Anda yakin ingin menyimpan bobot ini?", onConfirm: executeSaveBobot });
     };
-
     const executeSaveBobot = async () => {
         if (selectedMapel === null || selectedKelompok === null) return;
         setIsSavingBobot(true);
         try {
             const res = await fetch(`${API}/atur-penilaian/bobot?mapel_id=${selectedMapel}&kelompok_id=${selectedKelompok}&jenis=${jenisPenilaianAktif || "PAS"}`, { method: "PUT", headers: getHeaders(), body: JSON.stringify({ bobot: bobotList }) });
             const result = await res.json();
-            if (res.ok) {
-                showModal({ type: "success", title: "Bobot Disimpan!", message: result.message || "Bobot berhasil disimpan." });
-            } else {
-                showModal({ type: "error", title: "Gagal Menyimpan", message: result.message || "Gagal menyimpan bobot." });
-            }
-        } catch {
-            showModal({ type: "network", title: "Koneksi Gagal", message: "Gagal menyimpan bobot." });
-        } finally { setIsSavingBobot(false); }
+            if (res.ok) showModal({ type: "success", title: "Bobot Disimpan!", message: result.message || "Bobot berhasil disimpan." });
+            else showModal({ type: "error", title: "Gagal Menyimpan", message: result.message || "Gagal menyimpan bobot." });
+        } catch { showModal({ type: "network", title: "Koneksi Gagal", message: "Gagal menyimpan bobot." }); }
+        finally { setIsSavingBobot(false); }
     };
 
     const handleTabChange = (tab: "kategori" | "bobot") => { setKategoriList([]); setCoverageInfo(null); setBobotList([]); setActiveTab(tab); };
 
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
-                <GlobalStyles />
-                <div className="text-center anim-scale-in">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg anim-float">
-                        <Settings className="h-8 w-8 animate-spin text-white" />
-                    </div>
-                    <p className="text-sm font-semibold text-orange-700">Memuat data...</p>
-                </div>
-            </div>
-        );
-    }
+    // 🔧 Loading state DIHAPUS — langsung render konten
 
     return (
         <div className="min-h-screen bg-gray-50">
             <GlobalStyles />
+
+            {/* Modal top-level, di luar wrapper animasi */}
             {modal && <NotifModal modal={modal} onClose={closeModal} />}
             {showSessionExpired && <SessionExpiredModal onConfirm={handleLogout} />}
+            <KategoriEditModal isOpen={showEdit} closing={editClosing} kategoriList={editKategori} isSaving={isSaving} onClose={closeEdit} onAdd={addRow} onRemove={removeRow} onUpdate={updateRow} onConfirmSave={openConfirmSave} />
 
             <div className="p-3 sm:p-6">
                 <div className="mb-6 anim-fade-up">
@@ -249,11 +263,10 @@ export default function AturPenilaianClient() {
                         </div>
 
                         {activeTab === "kategori" && (
-                            <KategoriTab selectedKelompok={selectedKelompok} selectedMapel={selectedMapel} jenisPenilaianAktif={jenisPenilaianAktif} isReadOnly={isReadOnly} kategoriList={kategoriList} kategoriLoading={kategoriLoading} coverageInfo={coverageInfo} onRefresh={fetchKategori} />
+                            <KategoriTab selectedKelompok={selectedKelompok} selectedMapel={selectedMapel} isReadOnly={isReadOnly} kategoriList={kategoriList} kategoriLoading={kategoriLoading} coverageInfo={coverageInfo} onEditAll={openEditAll} />
                         )}
-
                         {activeTab === "bobot" && (
-                            <BobotTab selectedKelompok={selectedKelompok} selectedMapel={selectedMapel} jenisPenilaianAktif={jenisPenilaianAktif} isReadOnly={isReadOnly} komponenList={komponenList} bobotList={bobotList} bobotLoading={bobotLoading} onBobotChange={handleBobotChange} onSave={openConfirmSaveBobot} isSaving={isSavingBobot} totalBobot={totalBobot} isBobotValid={isBobotValid} setModal={setModal} />
+                            <BobotTab selectedKelompok={selectedKelompok} selectedMapel={selectedMapel} jenisPenilaianAktif={jenisPenilaianAktif} isReadOnly={isReadOnly} komponenList={komponenList} bobotList={bobotList} bobotLoading={bobotLoading} onBobotChange={handleBobotChange} onSave={openConfirmSaveBobot} isSaving={isSavingBobot} totalBobot={totalBobot} isBobotValid={isBobotValid} />
                         )}
                     </div>
                 </div>

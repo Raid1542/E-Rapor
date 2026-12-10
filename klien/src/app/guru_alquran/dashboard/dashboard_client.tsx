@@ -1,8 +1,6 @@
 /*
  * Nama File: dashboard_client.tsx
- * Fungsi: Dashboard Guru Al-Qur'an — on the point, seragam Input Nilai.
- *         Hanya 2 section: stat cards + progress penilaian.
- *         Banner konfigurasi muncul hanya kalau belum lengkap.
+ * Fungsi: Dashboard Guru Al-Qur'an (Statistik, Progress, Navigasi Cepat)
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 5 Desember 2026
  */
@@ -13,7 +11,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
     BookOpen, Users, School, Target, TrendingUp,
-    CheckCircle2, AlertCircle, ArrowRight, Loader2,
+    CheckCircle2, AlertCircle, ArrowRight,
 } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
@@ -69,44 +67,11 @@ export default function DashboardClient() {
     }, [router, showModal]);
 
     // Hitung progress rata-rata
-    const overallProgress = dashboard?.progress_per_mapel.length
+    const overallProgress = dashboard?.progress_per_mapel?.length
         ? Math.round(dashboard.progress_per_mapel.reduce((a, c) => a + c.persentase, 0) / dashboard.progress_per_mapel.length)
         : 0;
 
-    // Loading skeleton
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-gray-50 p-3 sm:p-6">
-                <GlobalStyles />
-                <div className="mb-6 anim-fade-up">
-                    <div className="h-8 w-48 rounded bg-gray-200 mb-2" />
-                    <div className="h-4 w-72 rounded bg-gray-100" />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    {[1, 2, 3, 4].map((i) => (
-                        <div key={i} className="rounded-2xl border border-gray-200 bg-white p-5">
-                            <div className="h-10 w-10 rounded-xl bg-gray-100 mb-3" />
-                            <div className="h-8 w-16 rounded bg-gray-200 mb-2" />
-                            <div className="h-4 w-24 rounded bg-gray-100" />
-                        </div>
-                    ))}
-                </div>
-                <div className="rounded-2xl border border-gray-200 bg-white p-6">
-                    <div className="h-6 w-48 rounded bg-gray-200 mb-4" />
-                    <div className="space-y-3">
-                        {[1, 2].map((i) => (
-                            <div key={i} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                                <div className="h-4 w-32 rounded bg-gray-200 mb-2" />
-                                <div className="h-2 w-full rounded bg-gray-100" />
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    if (!dashboard) return null;
+    // 🔧 Loading skeleton DIHAPUS — langsung render konten dengan optional chaining
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -124,7 +89,7 @@ export default function DashboardClient() {
                 </div>
 
                 {/* Banner Konfigurasi — hanya muncul kalau belum lengkap */}
-                {!dashboard.konfigurasi_lengkap && (
+                {dashboard && !dashboard.konfigurasi_lengkap && (
                     <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 anim-fade-up">
                         <div className="flex items-start gap-3">
                             <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
@@ -150,7 +115,7 @@ export default function DashboardClient() {
                         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 mb-3">
                             <BookOpen className="h-5 w-5 text-orange-600" />
                         </div>
-                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard.total_mapel}</p>
+                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard?.total_mapel ?? 0}</p>
                         <p className="text-sm font-semibold text-gray-700">Mata Pelajaran</p>
                         <p className="text-xs text-gray-400 mt-1">Total mapel yang diampu</p>
                     </div>
@@ -159,7 +124,7 @@ export default function DashboardClient() {
                         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 mb-3">
                             <School className="h-5 w-5 text-orange-600" />
                         </div>
-                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard.total_kelompok}</p>
+                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard?.total_kelompok ?? 0}</p>
                         <p className="text-sm font-semibold text-gray-700">Kelompok</p>
                         <p className="text-xs text-gray-400 mt-1">Kelompok bimbingan Anda</p>
                     </div>
@@ -168,7 +133,7 @@ export default function DashboardClient() {
                         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 mb-3">
                             <Users className="h-5 w-5 text-orange-600" />
                         </div>
-                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard.total_siswa}</p>
+                        <p className="text-3xl font-bold text-gray-900 mb-1">{dashboard?.total_siswa ?? 0}</p>
                         <p className="text-sm font-semibold text-gray-700">Siswa</p>
                         <p className="text-xs text-gray-400 mt-1">Siswa di semua kelompok</p>
                     </div>
@@ -192,7 +157,7 @@ export default function DashboardClient() {
                             </div>
                             <div>
                                 <h3 className="text-base font-bold text-gray-900">Progress Penilaian</h3>
-                                <p className="text-xs text-gray-500">Periode {dashboard.jenis_penilaian_aktif || "Belum Aktif"}</p>
+                                <p className="text-xs text-gray-500">Periode {dashboard?.jenis_penilaian_aktif || "Belum Aktif"}</p>
                             </div>
                         </div>
                         <button
@@ -204,7 +169,7 @@ export default function DashboardClient() {
                     </div>
 
                     <div className="space-y-3 p-6">
-                        {dashboard.progress_per_mapel.length === 0 ? (
+                        {!dashboard || dashboard.progress_per_mapel.length === 0 ? (
                             <div className="py-12 text-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50">
                                 <BookOpen size={32} className="mx-auto mb-3 text-orange-300" />
                                 <p className="text-sm font-bold text-gray-500">Belum ada kelompok bimbingan</p>

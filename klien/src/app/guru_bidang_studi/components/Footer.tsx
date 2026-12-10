@@ -1,24 +1,33 @@
 /*
  * Nama File: Footer.tsx
- * Fungsi: Komponen footer untuk halaman admin dengan copyright dinamis.
- * Pembuat: Frima Rizky Lianda - NIM: 3312401016
+ * Fungsi: Footer dengan copyright dan credit developer.
+ * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
-'use client';
-
-/* Komponen Footer dengan gradient orange dan tahun copyright dinamis */
 const Footer = () => {
     const tahun = new Date().getFullYear();
 
     return (
-        <footer
-            className="w-full py-3 text-center text-xs text-white/90"
-            style={{
-                background: 'linear-gradient(135deg, #c95b08 0%, #e8690a 60%, #f5870a 100%)',
-            }}
-        >
-            &copy; {tahun} e-Rapor SDIT Ulil Albab Batam. All Rights Reserved.
+        <footer className="border-t-2 border-orange-500 bg-white text-gray-500">
+            <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 sm:flex-row sm:px-6">
+                <p className="text-xs text-center sm:text-left">
+                    © {tahun}{" "}
+                    <span className="font-semibold text-gray-700">
+                        e-Rapor{" "}
+                        <span className="text-orange-600">SDIT Ulil Albab Batam</span>
+                    </span>
+                    . All Rights Reserved.
+                </p>
+
+                <p className="text-xs text-center sm:text-right">
+                    Developed by{" "}
+                    <span className="font-medium text-gray-700">
+                        Tim{" "}
+                        <span className="text-orange-600">E-Rapor</span>
+                    </span>
+                </p>
+            </div>
         </footer>
     );
 };

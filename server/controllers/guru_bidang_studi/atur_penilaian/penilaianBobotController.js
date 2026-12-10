@@ -1,15 +1,13 @@
-/**
+/*
  * Nama File: penilaianBobotController.js
  * Fungsi: Controller bobot penilaian per mapel (validasi 100%, recompute rapor).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
-const bobotModel = require('../../models/guru_bidang_studi/penilaianBobotModel');
+const bobotModel = require('../../../models/guru_bidang_studi/atur_penilaian/penilaianBobotModel');
 
-/**
- * Validasi kelas_id dari request.
- */
+// Validasi kelas_id dari request
 const validateKelasId = (kelas_id) => {
     if (!kelas_id) {
         return { valid: false, message: 'Parameter kelas_id wajib diisi' };
@@ -21,9 +19,7 @@ const validateKelasId = (kelas_id) => {
     return { valid: true, kelasIdNum };
 };
 
-/**
- * Validasi satu item bobot (komponen_id ada, bobot berupa angka 0-100).
- */
+// Validasi satu item bobot (komponen_id ada, bobot berupa angka 0-100)
 const validateSingleBobot = (b) => {
     if (!b.komponen_id || b.bobot === undefined) {
         return { valid: false, message: 'Data bobot tidak lengkap.' };
@@ -35,9 +31,7 @@ const validateSingleBobot = (b) => {
     return { valid: true };
 };
 
-/**
- * Validasi total seluruh bobot dalam list harus 100%.
- */
+// Validasi total seluruh bobot dalam list harus 100%
 const validateTotalBobot = (bobotList) => {
     const total = bobotList.reduce((sum, b) => sum + parseFloat(b.bobot), 0);
     const valid = Math.abs(total - 100) <= 0.01;
@@ -48,9 +42,7 @@ const validateTotalBobot = (bobotList) => {
     };
 };
 
-/**
- * GET /bobot/:mapelId - Ambil konfigurasi bobot penilaian untuk mapel dan kelas tertentu.
- */
+// GET /bobot/:mapelId - Ambil konfigurasi bobot penilaian
 exports.getBobotPenilaian = async (req, res) => {
     try {
         const { mapelId } = req.params;
@@ -59,39 +51,28 @@ exports.getBobotPenilaian = async (req, res) => {
 
         const kelasIdCheck = validateKelasId(kelas_id);
         if (!kelasIdCheck.valid) {
-            return res.status(400).json({
-                success: false,
-                message: kelasIdCheck.message
-            });
+            return res.status(400).json({ success: false, message: kelasIdCheck.message });
         }
         const kelasIdNum = kelasIdCheck.kelasIdNum;
 
         const taAktif = await bobotModel.getTahunAjaranAktif();
         if (!taAktif) {
-            return res.status(500).json({
-                success: false,
-                message: 'Tidak ada tahun ajaran aktif'
-            });
+            return res.status(500).json({ success: false, message: 'Tidak ada tahun ajaran aktif' });
         }
 
         const semesterId = taAktif.id_tahun_ajaran;
 
         const isValid = await bobotModel.validateGuruMapel(userId, mapelId, semesterId);
         if (!isValid) {
-            return res.status(403).json({
-                success: false,
-                message: 'Anda tidak mengajar mata pelajaran ini'
-            });
+            return res.status(403).json({ success: false, message: 'Anda tidak mengajar mata pelajaran ini' });
         }
 
         const komponenList = await bobotModel.getAllKomponenPenilaian();
         if (komponenList.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: 'Komponen penilaian belum diatur oleh admin.'
-            });
+            return res.status(404).json({ success: false, message: 'Komponen penilaian belum diatur oleh admin.' });
         }
 
+        // Auto-lock bobot saat PTS aktif (PTS = 100%)
         if (taAktif.status_pts === 'aktif') {
             const ptsKomponen = komponenList.find(k => /^PTS$/i.test(k.nama_komponen));
             const result = komponenList.map(k => ({
@@ -126,16 +107,11 @@ exports.getBobotPenilaian = async (req, res) => {
         });
     } catch (err) {
         console.error('Error getBobotPenilaian:', err);
-        res.status(500).json({
-            success: false,
-            message: 'Gagal mengambil bobot'
-        });
+        res.status(500).json({ success: false, message: 'Gagal mengambil bobot' });
     }
-}
+};
 
-/**
- * PUT /bobot/:mapelId - Update konfigurasi bobot penilaian untuk mapel dan kelas tertentu.
- */
+// PUT /bobot/:mapelId - Update konfigurasi bobot penilaian
 exports.updateBobotPenilaian = async (req, res) => {
     try {
         const { mapelId } = req.params;
@@ -144,70 +120,50 @@ exports.updateBobotPenilaian = async (req, res) => {
 
         const kelasIdCheck = validateKelasId(kelas_id);
         if (!kelasIdCheck.valid) {
-            return res.status(400).json({
-                success: false,
-                message: kelasIdCheck.message
-            });
+            return res.status(400).json({ success: false, message: kelasIdCheck.message });
         }
         const kelasIdNum = kelasIdCheck.kelasIdNum;
 
         const bobotList = bobot_list || req.body;
         if (!Array.isArray(bobotList) || bobotList.length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'Data bobot tidak valid.'
-            });
+            return res.status(400).json({ success: false, message: 'Data bobot tidak valid.' });
         }
 
         const taAktif = await bobotModel.getTahunAjaranAktif();
         if (!taAktif) {
-            return res.status(500).json({
-                success: false,
-                message: 'Tidak ada tahun ajaran aktif'
-            });
+            return res.status(500).json({ success: false, message: 'Tidak ada tahun ajaran aktif' });
         }
 
         const semesterId = taAktif.id_tahun_ajaran;
 
         if (taAktif.status_pts === 'aktif') {
-            return res.status(403).json({
-                success: false,
-                message: 'Bobot tidak dapat diubah saat periode PTS aktif.'
-            });
+            return res.status(403).json({ success: false, message: 'Bobot tidak dapat diubah saat periode PTS aktif.' });
         }
 
+        // Validasi setiap item bobot
         for (const b of bobotList) {
             const check = validateSingleBobot(b);
             if (!check.valid) {
-                return res.status(400).json({
-                    success: false,
-                    message: check.message
-                });
+                return res.status(400).json({ success: false, message: check.message });
             }
         }
 
+        // Validasi total = 100%
         const totalCheck = validateTotalBobot(bobotList);
         if (!totalCheck.valid) {
-            return res.status(400).json({
-                success: false,
-                message: totalCheck.message
-            });
+            return res.status(400).json({ success: false, message: totalCheck.message });
         }
 
+        // Validasi komponen_id valid
         const komponenList = await bobotModel.getAllKomponenPenilaian();
         const validIds = new Set(komponenList.map(k => k.id_komponen));
-
         for (const b of bobotList) {
             if (!validIds.has(b.komponen_id)) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Komponen ID ${b.komponen_id} tidak valid.`
-                });
+                return res.status(400).json({ success: false, message: `Komponen ID ${b.komponen_id} tidak valid.` });
             }
         }
 
         await bobotModel.updateBobotPenilaian(mapelId, semesterId, bobotList, kelasIdNum);
-
         const recomputeResult = await bobotModel.recomputeAllNilaiRapor(mapelId, userId, kelasIdNum);
 
         res.json({
@@ -219,14 +175,11 @@ exports.updateBobotPenilaian = async (req, res) => {
         });
     } catch (err) {
         console.error('Error updateBobotPenilaian:', err);
-        res.status(500).json({
-            success: false,
-            message: 'Gagal menyimpan bobot'
-        });
+        res.status(500).json({ success: false, message: 'Gagal menyimpan bobot' });
     }
-}
+};
 
-// Export untuk keperluan unit testing
+// Export untuk unit testing
 exports._validateKelasId = validateKelasId;
 exports._validateSingleBobot = validateSingleBobot;
 exports._validateTotalBobot = validateTotalBobot;

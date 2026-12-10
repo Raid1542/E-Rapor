@@ -144,7 +144,7 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
                         }}
                         className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}
                     >
-                        OK, Mengerti
+                        OK
                     </button>
                 )}
             </div>

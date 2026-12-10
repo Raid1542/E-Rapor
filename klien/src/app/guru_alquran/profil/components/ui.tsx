@@ -1,8 +1,8 @@
 /*
  * Nama File: ui.tsx
- * Fungsi: GlobalStyles, helpers, types untuk Profil.
+ * Fungsi: GlobalStyles, types, helpers untuk Profil Guru Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 10 Desember 2026
  */
 
 "use client";
@@ -39,6 +39,10 @@ export const GlobalStyles = () => (
         .anim-slide-right { animation: slideRight 0.3s ease forwards; opacity: 0; }
         .anim-float { animation: float 3s ease-in-out infinite; }
         .anim-pop { animation: pop 0.3s ease; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #fdba74; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #f97316; }
         @media (prefers-reduced-motion: reduce) {
             .anim-fade-up, .anim-fade-in, .anim-scale-in, .anim-slide-right, .anim-float, .anim-pop {
                 animation: none !important; opacity: 1 !important;
@@ -66,4 +70,12 @@ export const validateProfil = (d: { nama_lengkap: string; niy: string; nuptk: st
     if (d.nuptk.trim() && !/^\d{10,20}$/.test(d.nuptk.trim())) errors.push("• NUPTK harus angka (10-20 digit)");
     if (d.no_telepon.trim() && !/^0\d{9,14}$/.test(d.no_telepon.trim())) errors.push("• No. telepon harus diawali 0 (10-15 digit)");
     return errors;
+};
+
+export const validatePassword = (oldPw: string, newPw: string, confirmPw: string): string | null => {
+    if (!oldPw.trim()) return "Password lama wajib diisi";
+    if (!newPw.trim()) return "Password baru wajib diisi";
+    if (newPw.length < 8) return "Password baru minimal 8 karakter";
+    if (newPw !== confirmPw) return "Konfirmasi password tidak cocok";
+    return null;
 };

@@ -7,7 +7,7 @@
  */
 
 import { Metadata } from 'next';
-import AturPenilaianClient from './components/atur_penilaian_client';
+import AturPenilaianClient from './atur_penilaian_client';
 
 export const metadata: Metadata = {
     title: 'Atur Penilaian',

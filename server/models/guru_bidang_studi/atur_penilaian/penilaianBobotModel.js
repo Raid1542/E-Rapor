@@ -1,32 +1,26 @@
-/**
+/*
  * Nama File: penilaianBobotModel.js
  * Fungsi: Model bobot penilaian guru bidang studi dan recomputasi nilai rapor.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Juli 2025
+ * Tanggal: 10 Juli 2026
  */
 
-const db = require('../../config/db');
+const db = require('../../../config/db');
 
-/**
- * Ambil tahun ajaran yang sedang aktif.
- */
+// Ambil tahun ajaran yang sedang aktif
 const getTahunAjaranAktif = async () => {
     try {
         const [taRows] = await db.execute(`
-        SELECT ta.id_tahun_ajaran, ta.id_tahun_ajaran_induk, ta.semester, ta.status_pts, ta.status_pas
-        FROM tahun_ajaran ta 
-        WHERE ta.status = 'aktif' 
-        LIMIT 1
-    `);
+            SELECT ta.id_tahun_ajaran, ta.id_tahun_ajaran_induk, ta.semester, ta.status_pts, ta.status_pas
+            FROM tahun_ajaran ta WHERE ta.status = 'aktif' LIMIT 1
+        `);
         return taRows.length > 0 ? taRows[0] : null;
     } catch (err) {
         throw new Error('Gagal mengambil tahun ajaran aktif');
     }
 };
 
-/**
- * Ambil semua komponen penilaian (UH, PTS, PAS, dll).
- */
+// Ambil semua komponen penilaian (UH, PTS, PAS, dll)
 const getAllKomponenPenilaian = async () => {
     try {
         const [rows] = await db.execute(
@@ -38,9 +32,7 @@ const getAllKomponenPenilaian = async () => {
     }
 };
 
-/**
- * Validasi apakah guru berhak mengajar mata pelajaran di semester ini.
- */
+// Validasi apakah guru berhak mengajar mata pelajaran di semester ini
 const validateGuruMapel = async (userId, mapelId, semesterId) => {
     try {
         const [rows] = await db.execute(
@@ -53,9 +45,7 @@ const validateGuruMapel = async (userId, mapelId, semesterId) => {
     }
 };
 
-/**
- * Ambil bobot komponen untuk mata pelajaran tertentu dengan filter kelas opsional.
- */
+// Ambil bobot komponen untuk mata pelajaran tertentu dengan filter kelas opsional
 const getBobotByMapel = async (mapelId, semesterId, kelasId = null) => {
     try {
         let query = 'SELECT komponen_id, bobot, kelas_id FROM konfigurasi_mapel_komponen WHERE mapel_id = ? AND tahun_ajaran_id = ? AND is_active = 1';
@@ -75,9 +65,7 @@ const getBobotByMapel = async (mapelId, semesterId, kelasId = null) => {
     }
 };
 
-/**
- * Ambil bobot dalam format Map dengan prioritas spesifik kelas lebih tinggi dari global.
- */
+// Ambil bobot dalam format Map dengan prioritas spesifik kelas lebih tinggi dari global
 const getBobotMapByMapel = async (mapelId, semesterId, kelasId = null) => {
     try {
         const rows = await getBobotByMapel(mapelId, semesterId, kelasId);
@@ -99,9 +87,7 @@ const getBobotMapByMapel = async (mapelId, semesterId, kelasId = null) => {
     }
 };
 
-/**
- * Update bobot komponen dengan menghapus data lama dan menyisipkan data baru dalam satu transaksi.
- */
+// Update bobot komponen dengan menghapus data lama dan menyisipkan data baru dalam satu transaksi
 const updateBobotPenilaian = async (mapelId, semesterId, bobotList, kelasId = null) => {
     const connection = await db.getConnection();
     try {
@@ -135,30 +121,26 @@ const updateBobotPenilaian = async (mapelId, semesterId, bobotList, kelasId = nu
     }
 };
 
-/**
- * Ambil daftar siswa yang belajar mata pelajaran tersebut.
- */
+// Ambil daftar siswa yang belajar mata pelajaran tersebut
 const getSiswaByMapel = async (mapelId, semesterId, indukId) => {
     try {
         const [rows] = await db.execute(`
-        SELECT sk.siswa_id, sk.kelas_id 
-        FROM siswa_kelas sk
-        WHERE sk.id_tahun_ajaran_induk = ? 
-            AND sk.kelas_id IN (
-            SELECT DISTINCT p.kelas_id 
-            FROM pembelajaran p 
-            WHERE p.mapel_id = ? AND p.tahun_ajaran_id = ?
-        )
-    `, [indukId, mapelId, semesterId]);
+            SELECT sk.siswa_id, sk.kelas_id 
+            FROM siswa_kelas sk
+            WHERE sk.id_tahun_ajaran_induk = ? 
+                AND sk.kelas_id IN (
+                SELECT DISTINCT p.kelas_id 
+                FROM pembelajaran p 
+                WHERE p.mapel_id = ? AND p.tahun_ajaran_id = ?
+            )
+        `, [indukId, mapelId, semesterId]);
         return rows;
     } catch (err) {
         throw new Error('Gagal mengambil daftar siswa berdasarkan mata pelajaran');
     }
 };
 
-/**
- * Ambil nilai detail per komponen untuk satu siswa.
- */
+// Ambil nilai detail per komponen untuk satu siswa
 const getNilaiDetailBySiswa = async (siswaId, mapelId, semesterId) => {
     try {
         const [rows] = await db.execute(
@@ -179,9 +161,7 @@ const getNilaiDetailBySiswa = async (siswaId, mapelId, semesterId) => {
     }
 };
 
-/**
- * Ambil nilai rapor PTS siswa.
- */
+// Ambil nilai rapor PTS siswa
 const getNilaiRaporPTS = async (siswaId, mapelId, semesterId, semester) => {
     try {
         const [rows] = await db.execute(
@@ -194,9 +174,7 @@ const getNilaiRaporPTS = async (siswaId, mapelId, semesterId, semester) => {
     }
 };
 
-/**
- * Ambil konfigurasi kategori nilai rapor.
- */
+// Ambil konfigurasi kategori nilai rapor
 const getKategoriNilaiRapor = async (mapelId, semesterId, kelasId = null) => {
     try {
         let query = 'SELECT min_nilai, max_nilai, deskripsi FROM konfigurasi_nilai_rapor WHERE (mapel_id = ? OR mapel_id IS NULL) AND tahun_ajaran_id = ?';
@@ -218,9 +196,7 @@ const getKategoriNilaiRapor = async (mapelId, semesterId, kelasId = null) => {
     }
 };
 
-/**
- * Cari deskripsi berdasarkan rentang nilai.
- */
+// Cari deskripsi berdasarkan rentang nilai
 const findDeskripsiByNilai = (nilaiRapor, kategoriRows) => {
     for (const k of kategoriRows) {
         if (nilaiRapor >= k.min_nilai && nilaiRapor <= k.max_nilai) {
@@ -230,16 +206,14 @@ const findDeskripsiByNilai = (nilaiRapor, kategoriRows) => {
     return 'Belum ada deskripsi';
 };
 
-/**
- * Simpan nilai rapor ke database dengan mekanisme UPSERT.
- */
+// Simpan nilai rapor ke database dengan mekanisme UPSERT
 const saveNilaiRapor = async (data) => {
     try {
         await db.execute(
             `INSERT INTO nilai_rapor 
-        (siswa_id, mapel_id, kelas_id, tahun_ajaran_id, semester, jenis_penilaian, nilai_rapor, deskripsi, created_by_user_id, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-        ON DUPLICATE KEY UPDATE nilai_rapor = VALUES(nilai_rapor), deskripsi = VALUES(deskripsi), updated_at = NOW()`,
+            (siswa_id, mapel_id, kelas_id, tahun_ajaran_id, semester, jenis_penilaian, nilai_rapor, deskripsi, created_by_user_id, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE nilai_rapor = VALUES(nilai_rapor), deskripsi = VALUES(deskripsi), updated_at = NOW()`,
             [
                 data.siswa_id,
                 data.mapel_id,
@@ -257,9 +231,7 @@ const saveNilaiRapor = async (data) => {
     }
 };
 
-/**
- * Hitung nilai rapor siswa dengan logika PTS langsung atau PAS rata-rata terbobot.
- */
+// Hitung nilai rapor siswa dengan logika PTS langsung atau PAS rata-rata terbobot
 const hitungNilaiRaporSiswa = (params) => {
     const { jenisAktif, nilaiFromDB, bobotMap, komponenRows, nilaiPTSFinal = 0 } = params;
 
@@ -298,9 +270,7 @@ const hitungNilaiRaporSiswa = (params) => {
     return Math.round(nilaiRapor);
 };
 
-/**
- * Hitung ulang nilai rapor semua siswa setelah bobot berubah.
- */
+// Hitung ulang nilai rapor semua siswa setelah bobot berubah
 const recomputeAllNilaiRapor = async (mapelId, userId, kelasId = null) => {
     try {
         const taAktif = await getTahunAjaranAktif();

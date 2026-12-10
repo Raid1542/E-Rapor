@@ -1,8 +1,8 @@
 /*
  * Nama File: ubah_password_client.tsx
- * Fungsi: Halaman Ubah Kata Sandi — seragam dengan Input Nilai.
+ * Fungsi: Halaman Ubah Kata Sandi
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 November 2026
+ * Tanggal: 5 Desember 2026
  */
 
 "use client";
@@ -29,47 +29,79 @@ export default function UbahPasswordClient() {
     const router = useRouter();
     const { showSessionExpired, handleLogout } = useSession();
 
-    const [form, setForm] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" });
+    const [form, setForm] = useState({
+        oldPassword: "", newPassword: "", confirmPassword: "",
+    });
     const [show, setShow] = useState({ old: false, new: false, confirm: false });
     const [saving, setSaving] = useState(false);
 
+    // 🔧 State untuk track apakah password baru saja diganti
+    const [justChangedPassword, setJustChangedPassword] = useState(false);
+
     const [modal, setModal] = useState<ModalConfig | null>(null);
     const showModal = useCallback((cfg: ModalConfig) => setModal(cfg), []);
-    const closeModal = useCallback(() => setModal(null), []);
+
+    // 🔧 Logout hanya saat modal ditutup DAN password baru saja diganti
+    const closeModal = useCallback(() => {
+        if (justChangedPassword) {
+            setJustChangedPassword(false);
+            localStorage.removeItem("token");
+            localStorage.removeItem("currentUser");
+            router.replace("/");
+            return;
+        }
+        setModal(null);
+    }, [justChangedPassword, router]);
 
     const setField = (k: keyof typeof form, v: string) => setForm((p) => ({ ...p, [k]: v }));
     const toggleShow = (k: "old" | "new" | "confirm") => setShow((p) => ({ ...p, [k]: !p[k] }));
 
     const strength = getPasswordStrength(form.newPassword);
 
-    // Ganti password → sukses → logout + redirect login
+    // Ganti password → sukses → tampilkan modal (logout di closeModal)
     const executeGanti = async () => {
         setSaving(true);
         try {
             const res = await fetch(`${API}/ganti-password`, {
                 method: "PUT",
                 headers: getHeaders(),
-                body: JSON.stringify({ oldPassword: form.oldPassword, newPassword: form.newPassword }),
+                body: JSON.stringify({
+                    oldPassword: form.oldPassword,
+                    newPassword: form.newPassword,
+                }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || "Gagal mengubah kata sandi");
-            showModal({ type: "success", title: "Kata Sandi Berubah!", message: "Silakan login kembali dengan kata sandi baru Anda." });
+
+            // 🔧 Tandai bahwa password baru saja diganti
+            setJustChangedPassword(true);
+
+            // Tampilkan modal success dengan jeda natural
             setTimeout(() => {
-                localStorage.removeItem("token");
-                localStorage.removeItem("currentUser");
-                router.replace("/");
-            }, 2000);
+                showModal({
+                    type: "success",
+                    title: "Kata Sandi Berubah!",
+                    message: "Silakan login kembali dengan kata sandi baru Anda.",
+                });
+            }, 250);
         } catch (err: any) {
-            showModal({ type: "error", title: "Gagal Mengubah", message: err.message });
+            showModal({
+                type: "error",
+                title: "Gagal Mengubah",
+                message: err.message,
+            });
         } finally {
             setSaving(false);
         }
     };
 
-    // Klik tombol → validasi dulu → baru confirm (tidak disabled)
+    // Klik tombol → validasi dulu → baru confirm
     const openConfirm = () => {
         const error = validatePassword(form.oldPassword, form.newPassword, form.confirmPassword);
-        if (error) { showModal({ type: "warning", title: "Data Tidak Valid", message: error }); return; }
+        if (error) {
+            showModal({ type: "warning", title: "Data Tidak Valid", message: error });
+            return;
+        }
         showModal({
             type: "confirm",
             title: "Konfirmasi Ganti Password",

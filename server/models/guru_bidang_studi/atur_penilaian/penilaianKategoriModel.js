@@ -1,11 +1,11 @@
-/**
+/*
  * Nama File: penilaianKategoriModel.js
  * Fungsi: Model kategori nilai akademik (filter jenis_penilaian, cek coverage).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
-const db = require('../../config/db');
+const db = require('../../../config/db');
 
 // Konstanta query SQL
 const QUERY_TAHUN_AJARAN_AKTIF = `
@@ -69,9 +69,7 @@ const QUERY_CEK_NILAI_SISWA_IN_RANGE = `
     WHERE mapel_id = ? AND tahun_ajaran_id = ? AND kelas_id = ? AND nilai_rapor BETWEEN ? AND ?
 `;
 
-/**
- * Ambil tahun ajaran yang sedang aktif.
- */
+// Ambil tahun ajaran yang sedang aktif
 const getTahunAjaranAktif = async () => {
     try {
         const [taRows] = await db.execute(QUERY_TAHUN_AJARAN_AKTIF);
@@ -81,9 +79,7 @@ const getTahunAjaranAktif = async () => {
     }
 };
 
-/**
- * Validasi apakah guru berhak mengajar mapel di semester ini.
- */
+// Validasi apakah guru berhak mengajar mapel di semester ini
 const validateGuruMapel = async (userId, mapelId, semesterId) => {
     try {
         const [rows] = await db.execute(QUERY_VALIDATE_GURU_MAPEL, [userId, mapelId, semesterId]);
@@ -93,9 +89,7 @@ const validateGuruMapel = async (userId, mapelId, semesterId) => {
     }
 };
 
-/**
- * Ambil kategori nilai per mata pelajaran.
- */
+// Ambil kategori nilai per mata pelajaran
 const getKategoriByMapel = async (mapelId, semesterId, kelasId, jenisPenilaian = null) => {
     try {
         let query = QUERY_GET_KATEGORI_BY_MAPEL;
@@ -115,9 +109,7 @@ const getKategoriByMapel = async (mapelId, semesterId, kelasId, jenisPenilaian =
     }
 };
 
-/**
- * Ambil detail kategori berdasarkan ID.
- */
+// Ambil detail kategori berdasarkan ID
 const getKategoriById = async (id) => {
     try {
         const [rows] = await db.execute(QUERY_GET_KATEGORI_BY_ID, [id]);
@@ -127,9 +119,7 @@ const getKategoriById = async (id) => {
     }
 };
 
-/**
- * Ambil urutan terakhir untuk auto-increment.
- */
+// Ambil urutan terakhir untuk auto-increment
 const getLastUrutan = async (mapelId, semesterId, kelasId) => {
     try {
         const [rows] = await db.execute(QUERY_GET_LAST_URUTAN, [mapelId, semesterId, kelasId]);
@@ -139,9 +129,7 @@ const getLastUrutan = async (mapelId, semesterId, kelasId) => {
     }
 };
 
-/**
- * Cek apakah range nilai tumpang tindih dengan kategori lain.
- */
+// Cek apakah range nilai tumpang tindih dengan kategori lain
 const cekRangeOverlap = async (mapelId, semesterId, minNilai, maxNilai, kelasId, excludeId = null, jenisPenilaian = null) => {
     try {
         let query = QUERY_CEK_RANGE_OVERLAP;
@@ -164,16 +152,12 @@ const cekRangeOverlap = async (mapelId, semesterId, minNilai, maxNilai, kelasId,
     }
 };
 
-/**
- * Format pesan overlap agar mudah dibaca.
- */
+// Format pesan overlap agar mudah dibaca
 const formatOverlapInfo = (overlaps) => {
     return overlaps.map(o => `${o.deskripsi} (${o.min_nilai}-${o.max_nilai})`).join(', ');
 };
 
-/**
- * Cek apakah kategori sudah mencakup rentang 0-100.
- */
+// Cek apakah kategori sudah mencakup rentang 0-100
 const cekCoverage0to100 = async (mapelId, semesterId, kelasId, jenisPenilaian = null) => {
     try {
         let query = QUERY_CEK_COVERAGE_0_TO_100;
@@ -216,9 +200,7 @@ const cekCoverage0to100 = async (mapelId, semesterId, kelasId, jenisPenilaian = 
     }
 };
 
-/**
- * Tambah kategori nilai baru.
- */
+// Tambah kategori nilai baru
 const createKategori = async (data) => {
     try {
         const { mapel_id, semester_id, min_nilai, max_nilai, deskripsi, kelas_id, jenis_penilaian } = data;
@@ -235,9 +217,7 @@ const createKategori = async (data) => {
     }
 };
 
-/**
- * Update kategori nilai tanpa mengubah urutan.
- */
+// Update kategori nilai tanpa mengubah urutan
 const updateKategori = async (id, data) => {
     try {
         const { min_nilai, max_nilai, deskripsi } = data;
@@ -250,9 +230,7 @@ const updateKategori = async (id, data) => {
     }
 };
 
-/**
- * Hapus kategori nilai.
- */
+// Hapus kategori nilai
 const deleteKategori = async (id) => {
     try {
         const [result] = await db.execute(QUERY_DELETE_KATEGORI, [id]);
@@ -262,9 +240,7 @@ const deleteKategori = async (id) => {
     }
 };
 
-/**
- * Cek apakah ada nilai siswa yang masuk dalam range kategori.
- */
+// Cek apakah ada nilai siswa yang masuk dalam range kategori
 const cekNilaiSiswaInRange = async (mapelId, semesterId, minNilai, maxNilai, kelasId, jenisPenilaian = null) => {
     try {
         let query = QUERY_CEK_NILAI_SISWA_IN_RANGE;
@@ -282,9 +258,7 @@ const cekNilaiSiswaInRange = async (mapelId, semesterId, minNilai, maxNilai, kel
     }
 };
 
-/**
- * Fungsi perbandingan untuk mencegah false positive saat mengecek perubahan.
- */
+// Fungsi perbandingan untuk mencegah false positive saat mengecek perubahan
 const isUnchanged = (oldData, newData) => {
     const oldMin = Number(oldData.min_nilai);
     const newMin = Number(newData.min_nilai);

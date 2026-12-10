@@ -1,6 +1,6 @@
-/**
- * Nama File: profilController.js
- * Fungsi: Controller profil guru bidang studi (ambil, edit, password, foto)
+/*
+ * Nama File: profilPasswordController.js
+ * Fungsi: Controller profil guru bidang studi (ambil, edit, password, foto).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
@@ -8,7 +8,7 @@
 const db = require('../../config/db');
 const hashUtils = require('../../utils/hash');
 
-// Ambil data profil guru bidang studi lengkap
+// GET /profil — Ambil data profil lengkap
 exports.getProfil = async (req, res) => {
     try {
         const userId = req.user.id;
@@ -47,54 +47,32 @@ exports.getProfil = async (req, res) => {
     }
 };
 
-// Update data profil guru bidang studi
+// PUT /profil — Update data profil
 exports.editProfil = async (req, res) => {
     try {
-        const {
-            nama_lengkap,
-            email_sekolah,
-            niy,
-            nuptk,
-            jenis_kelamin,
-            no_telepon,
-            alamat,
-            tempat_lahir,
-            tanggal_lahir,
-        } = req.body;
+        const { nama_lengkap, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir } = req.body;
 
-        if (!nama_lengkap || !email_sekolah) {
-            return res.status(400).json({ success: false, message: 'Nama dan email wajib diisi' });
+        if (!nama_lengkap) {
+            return res.status(400).json({ success: false, message: 'Nama wajib diisi' });
         }
 
         const userId = req.user.id;
 
+        // Update tabel user
         await db.execute(
-            'UPDATE user SET nama_lengkap = ?, email_sekolah = ? WHERE id_user = ?',
-            [nama_lengkap, email_sekolah, userId]
+            'UPDATE user SET nama_lengkap = ? WHERE id_user = ?',
+            [nama_lengkap, userId]
         );
 
+        // Update tabel guru
         await db.execute(
             'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
-            [
-                niy || null,
-                nuptk || null,
-                jenis_kelamin || null,
-                no_telepon || null,
-                alamat || null,
-                tempat_lahir || null,
-                tanggal_lahir || null,
-                userId,
-            ]
+            [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
         );
 
-        const [userRows] = await db.execute(
-            'SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?',
-            [userId]
-        );
-        const [guruRows] = await db.execute(
-            'SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?',
-            [userId]
-        );
+        // Ambil data terbaru
+        const [userRows] = await db.execute('SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?', [userId]);
+        const [guruRows] = await db.execute('SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?', [userId]);
 
         const user = {
             id: userRows[0].id_user,
@@ -118,7 +96,7 @@ exports.editProfil = async (req, res) => {
     }
 };
 
-// Ganti password dengan verifikasi password lama
+// PUT /ganti-password — Ganti password dengan verifikasi password lama
 exports.gantiPassword = async (req, res) => {
     try {
         const { oldPassword, newPassword } = req.body;
@@ -154,7 +132,7 @@ exports.gantiPassword = async (req, res) => {
     }
 };
 
-// Upload foto profil guru
+// PUT /upload_foto — Upload foto profil
 exports.uploadFotoProfil = async (req, res) => {
     try {
         if (!req.file) {

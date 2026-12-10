@@ -93,19 +93,7 @@ export default function DataSiswaClient() {
     const handleDetail = (siswa: SiswaItem) => { setSelectedSiswa(siswa); setShowDetail(true); };
     const closeDetail = () => { setDetailClosing(true); setTimeout(() => { setShowDetail(false); setDetailClosing(false); setSelectedSiswa(null); }, 200); };
 
-    if (loading) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
-                <GlobalStyles />
-                <div className="text-center anim-scale-in">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg anim-float">
-                        <Users className="h-8 w-8 text-white" />
-                    </div>
-                    <p className="text-sm font-semibold text-orange-700">Memuat data...</p>
-                </div>
-            </div>
-        );
-    }
+    // 🔧 Loading state DIHAPUS — langsung render konten
 
     return (
         <div className="min-h-screen bg-gray-50">

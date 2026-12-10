@@ -95,15 +95,15 @@ exports.getDashboardData = async (req, res) => {
         const jenisCek = jenisPenilaianAktif || 'PTS';
         const placeholders = kelompokIds.map(() => '?').join(',');
 
-        // Peta total bobot per (kelompok, mapel) — skip jika PTS aktif (auto 100%)
+        // 🔧 FIX: Peta total bobot per (kelompok, mapel) — filter jenis_penilaian
         const bobotMap = new Map();
         if (jenisCek !== 'PTS' && kelompokIds.length > 0) {
             const [bobotRows] = await db.execute(
                 `SELECT kelompok_id, mapel_id, SUM(bobot) AS total_bobot
                  FROM konfigurasi_alquran_bobot
-                 WHERE tahun_ajaran_id = ? AND is_active = 1 AND kelompok_id IN (${placeholders})
+                 WHERE tahun_ajaran_id = ? AND jenis_penilaian = ? AND is_active = 1 AND kelompok_id IN (${placeholders})
                  GROUP BY kelompok_id, mapel_id`,
-                [semesterId, ...kelompokIds]
+                [semesterId, jenisCek, ...kelompokIds]
             );
             bobotRows.forEach((b) => bobotMap.set(`${b.kelompok_id}-${b.mapel_id}`, parseFloat(b.total_bobot) || 0));
         }

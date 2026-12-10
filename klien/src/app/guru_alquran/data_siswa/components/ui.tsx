@@ -1,8 +1,8 @@
 /*
  * Nama File: ui.tsx
- * Fungsi: GlobalStyles, types, helpers untuk Data Siswa.
+ * Fungsi: GlobalStyles, types, helpers untuk Data Siswa Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 10 Desember 2026
  */
 
 "use client";
@@ -14,6 +14,7 @@ export interface KelompokItem {
     nama_kelompok: string;
     jumlah_siswa: number;
 }
+
 export interface SiswaItem {
     id_siswa: number;
     nis: string;
@@ -30,126 +31,39 @@ export interface SiswaItem {
 
 export const GlobalStyles = () => (
     <style jsx global>{`
-        @keyframes fadeUp {
-            from {
-                opacity: 0;
-                transform: translateY(16px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-            to {
-                opacity: 1;
-            }
-        }
-        @keyframes scaleIn {
-            from {
-                opacity: 0;
-                transform: scale(0.95);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-        @keyframes slideRight {
-            from {
-                opacity: 0;
-                transform: translateX(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-        @keyframes float {
-            0%,
-            100% {
-                transform: translateY(0);
-            }
-            50% {
-                transform: translateY(-8px);
-            }
-        }
-        @keyframes pop {
-            0% {
-                transform: scale(1);
-            }
-            50% {
-                transform: scale(1.1);
-            }
-            100% {
-                transform: scale(1);
-            }
-        }
-        .anim-fade-up {
-            animation: fadeUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-            opacity: 0;
-        }
-        .anim-fade-in {
-            animation: fadeIn 0.3s ease forwards;
-            opacity: 0;
-        }
-        .anim-scale-in {
-            animation: scaleIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-            opacity: 0;
-        }
-        .anim-slide-right {
-            animation: slideRight 0.3s ease forwards;
-            opacity: 0;
-        }
-        .anim-float {
-            animation: float 3s ease-in-out infinite;
-        }
-        .anim-pop {
-            animation: pop 0.3s ease;
-        }
-        .scrollbar-thin::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb {
-            background: #fdba74;
-            border-radius: 10px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-            background: #f97316;
-        }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes slideRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        .anim-fade-up { animation: fadeUp 0.4s cubic-bezier(0.4,0,0.2,1) forwards; opacity: 0; }
+        .anim-fade-in { animation: fadeIn 0.3s ease forwards; opacity: 0; }
+        .anim-scale-in { animation: scaleIn 0.3s cubic-bezier(0.4,0,0.2,1) forwards; opacity: 0; }
+        .anim-slide-right { animation: slideRight 0.3s ease forwards; opacity: 0; }
+        .anim-float { animation: float 3s ease-in-out infinite; }
+        .anim-pop { animation: pop 0.3s ease; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #fdba74; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #f97316; }
         @media (prefers-reduced-motion: reduce) {
-            .anim-fade-up,
-            .anim-fade-in,
-            .anim-scale-in,
-            .anim-slide-right,
-            .anim-float,
-            .anim-pop {
-                animation: none !important;
-                opacity: 1 !important;
+            .anim-fade-up, .anim-fade-in, .anim-scale-in, .anim-slide-right, .anim-float, .anim-pop {
+                animation: none !important; opacity: 1 !important;
             }
         }
     `}</style>
 );
 
 export const getHeaders = () => {
-    const token =
-        typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     return {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
 };
 
-export const parseBackendError = async (
-    res: Response,
-): Promise<{ message: string }> => {
+export const parseBackendError = async (res: Response): Promise<{ message: string }> => {
     try {
         const data = await res.json();
         return { message: data.message || "Terjadi kesalahan" };
@@ -158,25 +72,21 @@ export const parseBackendError = async (
     }
 };
 
-// Format tanggal lahir ke DD/MM/YYYY
 export const formatTanggal = (tanggal: string): string => {
     if (!tanggal) return "-";
     const d = new Date(tanggal);
-    if (isNaN(d.getTime())) return tanggal;
-    return d.toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-    });
+    if (isNaN(d.getTime())) return "-";
+    const bulan = [
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    ][d.getMonth()];
+    return `${d.getDate()} ${bulan} ${d.getFullYear()}`;
 };
 
-// Badge jenis kelamin
 export const GenderBadge = ({ jk }: { jk: string }) => {
-    const val = String(jk || "")
-        .trim()
-        .toLowerCase();
-    const isL = val === "laki-laki";
-    const isP = val === "perempuan";
+    const val = String(jk || "").trim().toLowerCase();
+    const isL = val === "laki-laki" || val === "l" || val.includes("laki");
+    const isP = val === "perempuan" || val === "p" || val.includes("peremp");
 
     if (!isL && !isP) return <span className="text-xs text-gray-400">—</span>;
 

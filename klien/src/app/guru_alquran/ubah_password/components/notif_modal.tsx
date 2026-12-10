@@ -2,7 +2,7 @@
  * Nama File: notif_modal.tsx
  * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 November 2026
+ * Tanggal: 4 Desember 2026
  */
 
 "use client";
@@ -74,7 +74,7 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
                         <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">Simpan</button>
                     </div>
                 ) : (
-                    <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK, Mengerti</button>
+                    <button onClick={handleClose} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
                 )}
             </div>
         </div>
