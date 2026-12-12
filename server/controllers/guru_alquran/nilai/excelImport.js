@@ -126,7 +126,21 @@ const hitungDanSimpanRapor = async ({
         `SELECT siswa_id, komponen_id, nilai FROM nilai_detail WHERE mapel_id = ? AND tahun_ajaran_id = ? AND siswa_id IN (${placeholders})`,
         [mapelIdNum, semesterId, ...processedSiswaIds],
     );
-    const bobotRows = await model.getBobotLengkap(kelompokIdNum, mapelIdNum, semesterId, connection);
+
+    let bobotRows = await model.getBobotLengkap(kelompokIdNum, mapelIdNum, semesterId, connection);
+
+    // 🔧 FIX: Fallback bobot PTS = 100% jika DB kosong (sama seperti simpanNilaiKomponenBanyak)
+    if (jenis === 'PTS' && bobotRows.length === 0) {
+        const komponenList = await model.getKomponenPenilaian();
+        const ptsKomponen = komponenList.find((k) => /^PTS$/i.test(k.nama_komponen));
+        if (ptsKomponen) {
+            bobotRows = [{
+                komponen_id: ptsKomponen.id_komponen,
+                jenis_penilaian: 'PTS',
+                bobot: 100,
+            }];
+        }
+    }
 
     const nilaiBySiswa = {};
     nilaiRows.forEach((row) => {

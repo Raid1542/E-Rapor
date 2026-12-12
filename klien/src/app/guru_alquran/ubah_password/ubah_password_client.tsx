@@ -35,13 +35,11 @@ export default function UbahPasswordClient() {
     const [show, setShow] = useState({ old: false, new: false, confirm: false });
     const [saving, setSaving] = useState(false);
 
-    // 🔧 State untuk track apakah password baru saja diganti
     const [justChangedPassword, setJustChangedPassword] = useState(false);
 
     const [modal, setModal] = useState<ModalConfig | null>(null);
     const showModal = useCallback((cfg: ModalConfig) => setModal(cfg), []);
 
-    // 🔧 Logout hanya saat modal ditutup DAN password baru saja diganti
     const closeModal = useCallback(() => {
         if (justChangedPassword) {
             setJustChangedPassword(false);

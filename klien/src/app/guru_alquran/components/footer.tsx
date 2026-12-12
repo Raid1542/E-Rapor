@@ -1,5 +1,5 @@
 /*
- * Nama File: Footer.tsx
+ * Nama File: footer.tsx
  * Fungsi: Footer dengan copyright dan credit developer.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 5 Desember 2026

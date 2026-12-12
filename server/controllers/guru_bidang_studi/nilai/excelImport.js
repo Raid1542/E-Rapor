@@ -1,12 +1,16 @@
-/*
+/**
  * Nama File: excelImport.js
  * Fungsi: Parsing & import nilai dari Excel untuk GBS.
- * pembuat: Raid Aqil Athallah - NIM: 3312401022
+ * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
+ * Update: 11 Desember 2026 - Fix fallback bobot PTS di hitungDanSimpanRapor
  */
 
 const ExcelJS = require('exceljs');
+const db = require('../../../config/db');
 const model = require('../../../models/guru_bidang_studi/penilaianNilaiModel');
+
+// ====== HELPERS ======
 
 // Parse Excel jadi array 2D
 const parseExcelToData = async (fileBuffer) => {
@@ -23,10 +27,11 @@ const parseExcelToData = async (fileBuffer) => {
         const row = worksheet.getRow(r);
         const rowData = [];
         for (let c = 1; c <= maxCol; c++) {
-            const cell = row.getCell(c);
-            let val = cell.value;
-            if (val && typeof val === 'object' && val.result !== undefined) val = val.result;
-            if (val && typeof val === 'object' && val.richText) val = val.richText.map(rt => rt.text).join('');
+            let val = row.getCell(c).value;
+            if (val && typeof val === 'object') {
+                if (val.result !== undefined) val = val.result;
+                else if (val.richText) val = val.richText.map(rt => rt.text).join('');
+            }
             rowData.push(val === null || val === undefined ? '' : val);
         }
         data.push(rowData);
@@ -34,7 +39,7 @@ const parseExcelToData = async (fileBuffer) => {
     return data;
 };
 
-// Cari baris header
+// Cari baris header (yang ada NIS + Nama)
 const findHeaderRow = (data) => {
     for (let i = 0; i < Math.min(10, data.length); i++) {
         const row = data[i].map(c => String(c).trim().toLowerCase());
@@ -43,7 +48,7 @@ const findHeaderRow = (data) => {
     return -1;
 };
 
-// Cek apakah file punya minimal 1 nilai
+// Cek file punya minimal 1 nilai yang diisi
 const adaNilaiDiFile = (data, dataStartIndex, headers, komponenBolehUpdate) => {
     for (let i = dataStartIndex; i < data.length; i++) {
         const row = data[i];
@@ -58,8 +63,16 @@ const adaNilaiDiFile = (data, dataStartIndex, headers, komponenBolehUpdate) => {
     return false;
 };
 
+// Validasi 1 nilai cell
+const validateNilaiCell = (nilaiStr, namaKomponen, rowIndex) => {
+    const nilai = parseFloat(nilaiStr);
+    if (isNaN(nilai)) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": bukan angka valid.` };
+    if (nilai < 0 || nilai > 100) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": Nilai ${nilai} di luar rentang 0-100.` };
+    return { nilaiBulat: Math.round(nilai) };
+};
+
 // Proses 1 baris siswa
-const processRow = async ({ row, rowIndex, headers, idxNIS, idxNISN, idxNama, komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses }) => {
+const processRow = async ({ row, rowIndex, headers, idxNIS, idxNama, komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses }) => {
     const nis = String(row[idxNIS] || '').trim();
     const namaSiswa = String(row[idxNama] || '').trim();
 
@@ -79,28 +92,40 @@ const processRow = async ({ row, rowIndex, headers, idxNIS, idxNISN, idxNama, ko
         const nilaiStr = String(row[headerIdx] || '').trim();
         if (nilaiStr === '' || nilaiStr === '-') continue;
 
-        const nilai = parseFloat(nilaiStr);
-        if (isNaN(nilai)) return { skipped: true, error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": bukan angka valid.` };
-        if (nilai < 0 || nilai > 100) return { skipped: true, error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": Nilai ${nilai} di luar rentang 0-100.` };
+        const validasi = validateNilaiCell(nilaiStr, k.nama_komponen, rowIndex);
+        if (validasi.error) return { skipped: true, error: validasi.error };
 
-        const nilaiBulat = Math.round(nilai);
-        const [checkExisting] = await connection.execute(`SELECT 1 FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND komponen_id = ? AND tahun_ajaran_id = ?`, [siswaId, mapelIdNum, k.id_komponen, semesterId]);
+        const [checkExisting] = await connection.execute(
+            `SELECT 1 FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND komponen_id = ? AND tahun_ajaran_id = ?`,
+            [siswaId, mapelIdNum, k.id_komponen, semesterId]
+        );
         if (checkExisting.length > 0) updatedCount++;
 
-        await model.upsertNilaiDetail(connection, siswaId, mapelIdNum, semesterId, k.id_komponen, nilaiBulat, userId);
+        await model.upsertNilaiDetail(connection, siswaId, mapelIdNum, semesterId, k.id_komponen, validasi.nilaiBulat, userId);
         rowSavedCount++;
     }
 
     return { saved: rowSavedCount > 0, skipped: rowSavedCount === 0, updatedCount, rowSavedCount };
 };
 
-// Hitung ulang rapor & simpan
+// Hitung ulang rapor & simpan untuk semua siswa yang diproses
 const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum, semesterId, kelasIdNum, jenis, semester, userId }) => {
     if (processedSiswaIds.length === 0) return;
 
     const placeholders = processedSiswaIds.map(() => '?').join(',');
-    const [nilaiRows] = await connection.execute(`SELECT siswa_id, komponen_id, nilai FROM nilai_detail WHERE mapel_id = ? AND tahun_ajaran_id = ? AND siswa_id IN (${placeholders})`, [mapelIdNum, semesterId, ...processedSiswaIds]);
-    const bobotMap = await model.getBobotLengkap(mapelIdNum, semesterId, kelasIdNum);
+    const [nilaiRows] = await connection.execute(
+        `SELECT siswa_id, komponen_id, nilai FROM nilai_detail WHERE mapel_id = ? AND tahun_ajaran_id = ? AND siswa_id IN (${placeholders})`,
+        [mapelIdNum, semesterId, ...processedSiswaIds]
+    );
+
+    // 🔧 FIX: Ambil bobot + fallback PTS = 100% jika DB kosong (sama pola GAQ)
+    let bobotMap = await model.getBobotLengkap(mapelIdNum, semesterId, kelasIdNum);
+    if (jenis === 'PTS' && bobotMap.size === 0) {
+        const komponenList = await model.getKomponenPenilaian();
+        const ptsKomponen = komponenList.find((k) => /^PTS$/i.test(k.nama_komponen));
+        if (ptsKomponen) bobotMap = new Map([[ptsKomponen.id_komponen, 100]]);
+    }
+
     const komponenRows = await model.getKomponenPenilaian();
     const katRows = await model.getKategoriUntukDeskripsi(mapelIdNum, semesterId, kelasIdNum, jenis);
 
@@ -114,12 +139,17 @@ const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum,
         const nilaiSiswa = nilaiBySiswa[siswaId] || {};
         const nilaiRapor = model.hitungRapor(nilaiSiswa, bobotMap, komponenRows, jenis);
         if (nilaiRapor === null) continue;
+
         const deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
-        await model.upsertRapor(connection, { siswaId, mapelId: mapelIdNum, kelasId: kelasIdNum, semesterId, semester, jenis, nilaiRapor, deskripsi, userId });
+        await model.upsertRapor(connection, {
+            siswaId, mapelId: mapelIdNum, kelasId: kelasIdNum, semesterId, semester, jenis, nilaiRapor, deskripsi, userId,
+        });
     }
 };
 
-// Main: import nilai dari Excel
+// ====== MAIN ======
+
+// Import nilai dari Excel (entry point)
 exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, semesterId, semester, indukId, userId, jenis }) => {
     const data = await parseExcelToData(fileBuffer);
     if (data.length < 2) throw new Error('File Excel kosong atau format tidak valid.');
@@ -146,7 +176,7 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
     const siswaMapByNIS = {};
     siswaRows.forEach(s => { if (s.nis) siswaMapByNIS[String(s.nis).trim()] = s; });
 
-    const connection = await require('../../../config/db').getConnection();
+    const connection = await db.getConnection();
     await connection.beginTransaction();
 
     try {
@@ -158,7 +188,10 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
             const row = data[i];
             if (!row || row.length === 0) continue;
 
-            const result = await processRow({ row, rowIndex: i + 1, headers, idxNIS, idxNISN, idxNama, komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses });
+            const result = await processRow({
+                row, rowIndex: i + 1, headers, idxNIS, idxNISN, idxNama,
+                komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses,
+            });
 
             if (result.error) { errors.push({ row: i + 1, message: result.error }); skippedCount++; }
             else if (result.warning) { warnings.push({ row: i + 1, message: result.warning }); skippedCount++; }
@@ -184,7 +217,16 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
         return {
             success: errors.length === 0 && successCount > 0,
             message,
-            data: { total_baris: data.length - dataStartIndex, berhasil: successCount, gagal: errors.length, dilewati: skippedCount, total_nilai_disimpan: totalNilaiDisimpan, total_nilai_diupdate: totalNilaiDiupdate, errors: errors.length > 0 ? errors.slice(0, 20) : null, warnings: warnings.length > 0 ? warnings : null },
+            data: {
+                total_baris: data.length - dataStartIndex,
+                berhasil: successCount,
+                gagal: errors.length,
+                dilewati: skippedCount,
+                total_nilai_disimpan: totalNilaiDisimpan,
+                total_nilai_diupdate: totalNilaiDiupdate,
+                errors: errors.length > 0 ? errors.slice(0, 20) : null,
+                warnings: warnings.length > 0 ? warnings : null,
+            },
         };
     } catch (err) {
         await connection.rollback();

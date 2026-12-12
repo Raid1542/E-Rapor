@@ -1,14 +1,14 @@
-/*
+/**
  * Nama File: types.ts
- * Fungsi: Konstanta, tipe data, dan helper functions untuk Input Nilai GBS.
+ * Fungsi: Konstanta, tipe data, dan helper untuk Input Nilai GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-bidang-studi`;
 
-export interface MapelItem { mata_pelajaran_id: number; nama_mapel: string; }
-export interface KelasItem { kelas_id: number; nama_kelas: string; }
+export interface MapelItem { id_mata_pelajaran: number; nama_mapel: string; }
+export interface KelasItem { id_kelas: number; nama_kelas: string; }
 export interface KomponenPenilaian { id_komponen: number; nama_komponen: string; urutan: number; }
 
 export interface SiswaNilai {
@@ -22,11 +22,11 @@ export interface StatusKategori {
     configured: boolean;
     bobot: { total: number; status: "lengkap" | "belum_100" | "error" };
     kategori: {
-        pts: { covered: boolean; celah: string[] };
-        pas: { covered: boolean; celah: string[] };
+        pts?: { covered: boolean; celah: string[] };
+        pas?: { covered: boolean; celah: string[] };
+        covered?: boolean; celah?: string[];
     };
-    message: string;
-    periode_aktif: "PTS" | "PAS" | null;
+    jenis_penilaian?: string; message?: string; periode_aktif?: string;
 }
 
 export const roundNilai = (v: number | null | undefined): number | null => {
@@ -56,13 +56,17 @@ export const validateNilai = (nilai: number | null): string | null => {
 
 export const buildKonfigurasiWarningMessage = (status: StatusKategori): string => {
     const masalah: string[] = [];
+    const jenis = status.jenis_penilaian || status.periode_aktif || "PTS";
     if (status.bobot.status !== "lengkap") {
         masalah.push(`• Bobot komponen belum 100% (saat ini: ${status.bobot.total}%)\n  Silakan atur di menu "Atur Penilaian" > "Bobot"`);
     }
-    const jenis = status.periode_aktif || "PTS";
-    const kat = status.kategori[jenis.toLowerCase() as "pts" | "pas"];
-    if (!kat?.covered) {
-        masalah.push(`• Kategori nilai rapor ${jenis} belum lengkap\n  Celah rentang: ${kat.celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
+    const katData = status.kategori;
+    let isCovered = false, celah: string[] = [];
+    if (jenis === "PTS" && katData.pts) { isCovered = katData.pts.covered; celah = katData.pts.celah; }
+    else if (jenis === "PAS" && katData.pas) { isCovered = katData.pas.covered; celah = katData.pas.celah; }
+    else if (katData.covered !== undefined) { isCovered = katData.covered; celah = katData.celah || []; }
+    if (!isCovered) {
+        masalah.push(`• Kategori nilai rapor belum lengkap\n  Celah rentang: ${celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
     }
     return `Konfigurasi Penilaian Belum Lengkap\n\nMasalah yang ditemukan:\n${masalah.join("\n\n")}\n\nSolusi:\n1. Buka menu "Atur Penilaian"\n2. Atur bobot komponen agar total 100%\n3. Atur kategori nilai rapor agar rentang 0-100 tercover\n4. Setelah selesai, Anda dapat menginput nilai siswa`;
 };

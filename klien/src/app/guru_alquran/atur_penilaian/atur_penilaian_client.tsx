@@ -8,7 +8,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Settings, BookOpen, TrendingUp, Lock, Award, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookOpen, TrendingUp, Lock, Award, CheckCircle2 } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
 import NotifModal, { ModalConfig } from "./components/notif_modal";
@@ -22,9 +23,10 @@ import {
 } from "./components/types";
 
 export default function AturPenilaianClient() {
+    const router = useRouter();
     const { showSessionExpired, handleLogout } = useSession();
 
-    // Periode
+    // ====== STATE: Periode ======
     const [jenisPenilaianAktif, setJenisPenilaianAktif] = useState<"PTS" | "PAS" | null>(null);
     const [statusPTS, setStatusPTS] = useState<"aktif" | "nonaktif" | "selesai">("nonaktif");
     const [statusPAS, setStatusPAS] = useState<"aktif" | "nonaktif" | "selesai">("nonaktif");
@@ -33,7 +35,7 @@ export default function AturPenilaianClient() {
     const isPeriodLocked = (jenisPenilaianAktif === "PTS" && statusPTS === "selesai") || (jenisPenilaianAktif === "PAS" && statusPAS === "selesai");
     const isReadOnly = isPeriodNotOpen || isPeriodLocked;
 
-    // Tab & Data
+    // ====== STATE: Tab & Data ======
     const [activeTab, setActiveTab] = useState<"kategori" | "bobot">("kategori");
     const [kelompokList, setKelompokList] = useState<KelompokItem[]>([]);
     const [mapelList, setMapelList] = useState<MapelItem[]>([]);
@@ -41,35 +43,34 @@ export default function AturPenilaianClient() {
     const [selectedKelompok, setSelectedKelompok] = useState<number | null>(null);
     const [selectedMapel, setSelectedMapel] = useState<number | null>(null);
 
-    // Kategori
+    // ====== STATE: Kategori ======
     const [kategoriList, setKategoriList] = useState<KategoriItem[]>([]);
     const [kategoriLoading, setKategoriLoading] = useState(false);
     const [coverageInfo, setCoverageInfo] = useState<CoverageInfo | null>(null);
 
-    // Bobot
+    // ====== STATE: Bobot ======
     const [bobotList, setBobotList] = useState<BobotItem[]>([]);
     const [bobotLoading, setBobotLoading] = useState(false);
     const [isSavingBobot, setIsSavingBobot] = useState(false);
 
-    // Modal notif (top level)
+    // ====== STATE: Modal ======
     const [modal, setModal] = useState<ModalConfig | null>(null);
     const showModal = useCallback((cfg: ModalConfig) => setModal(cfg), []);
     const closeModal = useCallback(() => setModal(null), []);
 
-    // Modal edit kategori (top level, state di induk)
     const [showEdit, setShowEdit] = useState(false);
     const [editClosing, setEditClosing] = useState(false);
     const [editKategori, setEditKategori] = useState<BatchKategoriItem[]>([]);
     const [originalKategori, setOriginalKategori] = useState<BatchKategoriItem[]>([]);
     const [isSaving, setIsSaving] = useState(false);
 
-    // Fetch data awal
+    // ====== EFFECT: Fetch Data Awal ======
     useEffect(() => {
         const fetchData = async () => {
             setLoading(true);
             try {
                 const token = localStorage.getItem("token");
-                if (!token) { showModal({ type: "warning", title: "Sesi Tidak Valid", message: "Silakan login terlebih dahulu." }); return; }
+                if (!token) { router.replace("/"); return; }
                 const headers = { Authorization: `Bearer ${token}` };
                 const [periodeRes, komponenRes, kelompokRes, mapelRes] = await Promise.all([
                     fetch(`${API}/periode-aktif`, { headers }),
@@ -91,9 +92,9 @@ export default function AturPenilaianClient() {
             finally { setLoading(false); }
         };
         fetchData();
-    }, [showModal]);
+    }, [router, showModal]);
 
-    // Fetch kategori
+    // ====== EFFECT: Fetch Kategori ======
     const fetchKategori = useCallback(async () => {
         if (selectedKelompok === null || selectedMapel === null) { setKategoriList([]); setCoverageInfo(null); return; }
         setKategoriLoading(true); setCoverageInfo(null);
@@ -109,7 +110,7 @@ export default function AturPenilaianClient() {
 
     useEffect(() => { if (activeTab === "kategori") fetchKategori(); }, [activeTab, fetchKategori]);
 
-    // Fetch bobot
+    // ====== EFFECT: Fetch Bobot ======
     useEffect(() => {
         if (activeTab !== "bobot" || selectedKelompok === null || selectedMapel === null) { setBobotList([]); return; }
         const fetchBobot = async () => {
@@ -118,14 +119,18 @@ export default function AturPenilaianClient() {
                 const res = await fetch(`${API}/atur-penilaian/bobot?mapel_id=${selectedMapel}&kelompok_id=${selectedKelompok}&jenis=${jenisPenilaianAktif || "PTS"}`, { headers: getHeaders() });
                 if (!res.ok) { const err = await parseBackendError(res); throw new Error(err.message); }
                 const result = await res.json();
-                setBobotList((result.data || []).map((b: any) => ({ komponen_id: b.komponen_id, bobot: typeof b.bobot === "number" ? b.bobot : parseFloat(b.bobot) || 0 })));
+                const list = (result.data || []).map((b: any) => ({ komponen_id: b.komponen_id, bobot: typeof b.bobot === "number" ? b.bobot : parseFloat(b.bobot) || 0 }));
+                const finalList = (jenisPenilaianAktif === "PTS" && list.length === 0)
+                    ? komponenList.map((k) => ({ komponen_id: k.id_komponen, bobot: /^PTS$/i.test(k.nama_komponen) ? 100 : 0 }))
+                    : list;
+                setBobotList(finalList);
             } catch (err: any) { showModal({ type: "network", title: "Koneksi Gagal", message: err.message }); }
             finally { setBobotLoading(false); }
         };
         fetchBobot();
-    }, [activeTab, selectedKelompok, selectedMapel, jenisPenilaianAktif, showModal]);
+    }, [activeTab, selectedKelompok, selectedMapel, jenisPenilaianAktif, komponenList, showModal]);
 
-    // Handler edit kategori
+    // ====== HANDLER: Edit Kategori ======
     const openEditAll = () => {
         if (isReadOnly) { showModal({ type: "warning", title: "Mode Baca Saja", message: "Periode penilaian belum aktif atau sudah selesai.\n\nAnda tidak dapat mengedit kategori." }); return; }
         const existing = kategoriList.map((k) => ({ id: k.id_kategori, min_nilai: Math.round(k.min_nilai), max_nilai: Math.round(k.max_nilai), deskripsi: k.deskripsi, isNew: false })).sort((a, b) => b.max_nilai - a.max_nilai);
@@ -160,17 +165,14 @@ export default function AturPenilaianClient() {
         finally { setIsSaving(false); }
     };
 
-    // Handler bobot
+    // ====== HANDLER: Bobot ======
     const handleBobotChange = (komponenId: number, value: string) => {
         let num = parseFloat(value); if (isNaN(num)) num = 0; if (num < 0) num = 0; if (num > 100) num = 100; num = Math.round(num * 100) / 100;
         setBobotList((prev) => prev.map((b) => (b.komponen_id === komponenId ? { ...b, bobot: num } : b)));
     };
-    const totalBobot = bobotList.reduce((sum, b) => {
-        const komponen = komponenList.find((k) => k.id_komponen === b.komponen_id);
-        const isPTS = komponen && /^PTS$/i.test(komponen.nama_komponen);
-        return sum + (jenisPenilaianAktif === "PTS" ? (isPTS ? 100 : 0) : b.bobot);
-    }, 0);
-    const isBobotValid = Math.abs(totalBobot - 100) < 0.01;
+    
+    const totalBobot = jenisPenilaianAktif === "PTS" ? 100 : bobotList.reduce((sum, b) => sum + b.bobot, 0);
+    const isBobotValid = jenisPenilaianAktif === "PTS" ? true : Math.abs(totalBobot - 100) < 0.01;
 
     const openConfirmSaveBobot = () => {
         if (jenisPenilaianAktif === "PTS") { showModal({ type: "warning", title: "Periode PTS Aktif", message: "Bobot tidak dapat diubah saat periode PTS aktif." }); return; }
@@ -189,15 +191,15 @@ export default function AturPenilaianClient() {
         finally { setIsSavingBobot(false); }
     };
 
-    const handleTabChange = (tab: "kategori" | "bobot") => { setKategoriList([]); setCoverageInfo(null); setBobotList([]); setActiveTab(tab); };
-
-    // 🔧 Loading state DIHAPUS — langsung render konten
+    const handleTabChange = (tab: "kategori" | "bobot") => {
+        if (tab === activeTab) return;
+        setKategoriList([]); setCoverageInfo(null); setBobotList([]); setActiveTab(tab);
+    };
 
     return (
         <div className="min-h-screen bg-gray-50">
             <GlobalStyles />
 
-            {/* Modal top-level, di luar wrapper animasi */}
             {modal && <NotifModal modal={modal} onClose={closeModal} />}
             {showSessionExpired && <SessionExpiredModal onConfirm={handleLogout} />}
             <KategoriEditModal isOpen={showEdit} closing={editClosing} kategoriList={editKategori} isSaving={isSaving} onClose={closeEdit} onAdd={addRow} onRemove={removeRow} onUpdate={updateRow} onConfirmSave={openConfirmSave} />
@@ -235,7 +237,7 @@ export default function AturPenilaianClient() {
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div>
                                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Kelompok</label>
-                                <select value={selectedKelompok || ""} onChange={(e) => { setSelectedKelompok(e.target.value ? Number(e.target.value) : null); setSelectedMapel(null); }} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
+                                <select value={selectedKelompok ?? ""} onChange={(e) => { setSelectedKelompok(e.target.value ? Number(e.target.value) : null); setSelectedMapel(null); }} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
                                     <option value="">-- Pilih Kelompok --</option>
                                     {kelompokList.map((k) => <option key={k.id_kelompok} value={k.id_kelompok}>{k.nama_kelompok}</option>)}
                                 </select>
@@ -243,7 +245,7 @@ export default function AturPenilaianClient() {
                             {selectedKelompok !== null && (
                                 <div className="anim-slide-right">
                                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
-                                    <select value={selectedMapel || ""} onChange={(e) => setSelectedMapel(e.target.value ? Number(e.target.value) : null)} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
+                                    <select value={selectedMapel ?? ""} onChange={(e) => setSelectedMapel(e.target.value ? Number(e.target.value) : null)} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
                                         <option value="">-- Pilih Mata Pelajaran --</option>
                                         {mapelList.map((m) => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
                                     </select>

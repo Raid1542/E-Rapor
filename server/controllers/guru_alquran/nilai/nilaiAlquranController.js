@@ -248,11 +248,22 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
             };
         });
 
+        let bobotSudahDiatur;
+        if (jenisAktif === "PTS") {
+            bobotSudahDiatur = true;
+        } else {
+            const totalBobot = bobotRows.reduce(
+                (sum, b) => sum + parseFloat(b.bobot || 0),
+                0,
+            );
+            bobotSudahDiatur = Math.abs(totalBobot - 100) < 0.01;
+        }
+
         return res.json({
             success: true,
             kelompok: kelompokId,
             nama_mapel: mapelInfo.nama_mapel,
-            bobotSudahDiatur: bobotRows.length > 0,
+            bobotSudahDiatur,
             komponen: komponenList,
             siswaList,
             jenis_penilaian_aktif: jenisAktif,

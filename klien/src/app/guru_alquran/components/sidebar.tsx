@@ -1,5 +1,5 @@
 /*
- * Nama File: Sidebar.tsx
+ * Nama File: sidebar.tsx
  * Fungsi: Sidebar navigasi dengan menu, collapse desktop, dan drawer mobile.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 5 Desember 2026

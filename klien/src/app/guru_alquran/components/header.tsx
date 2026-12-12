@@ -1,5 +1,5 @@
 /*
- * Nama File: Header.tsx
+ * Nama File: header.tsx
  * Fungsi: Header dengan info user, tahun ajaran, dropdown profile, dan logout.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 5 Desember 2026

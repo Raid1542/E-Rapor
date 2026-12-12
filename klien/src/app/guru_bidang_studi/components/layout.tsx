@@ -1,6 +1,8 @@
 /*
- * Nama File: Layout.tsx
+ * Nama File: layout.tsx
  * Fungsi: Layout wrapper yang menggabungkan Sidebar, Header, Footer, dan konten halaman.
+ *         Proteksi: jika belum login (user null) → redirect ke halaman login.
+ *         Ditambahkan NavigationGuard untuk popup konfirmasi logout saat tombol back.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
@@ -8,9 +10,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Sidebar from "./Sidebar";
-import Header from "./Header";
-import Footer from "./Footer";
+import { useRouter } from "next/navigation";
+import Sidebar from "./sidebar";
+import Header from "./header";
+import Footer from "./footer";
+import NavigationGuard from "@/components/NavigationGuard";
 
 interface UserData {
     id: number;
@@ -20,15 +24,26 @@ interface UserData {
 }
 
 export default function GuruBidangStudiLayout({ children }: { children: React.ReactNode }) {
+    const router = useRouter();
     const [user, setUser] = useState<UserData | null>(null);
+    const [ready, setReady] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
+    // Baca localStorage sekali di mount
     useEffect(() => {
         try {
             const userData = localStorage.getItem("currentUser");
             if (userData) setUser(JSON.parse(userData));
-        } catch { setUser(null); }
+        } catch {
+            setUser(null);
+        }
+        setReady(true); // tandai cek localStorage selesai
     }, []);
+
+    // 🔧 FIX: Jika sudah selesai cek tapi user tetap null → belum login → redirect
+    useEffect(() => {
+        if (ready && !user) router.replace("/");
+    }, [ready, user, router]);
 
     // Kunci scroll body saat drawer mobile terbuka
     useEffect(() => {
@@ -36,7 +51,8 @@ export default function GuruBidangStudiLayout({ children }: { children: React.Re
         return () => { document.body.style.overflow = ""; };
     }, [sidebarOpen]);
 
-    if (!user) {
+    // Tampilkan loading selama: belum selesai cek (ready=false) ATAU user belum ada (redirect sedang jalan)
+    if (!ready || !user) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-orange-50">
                 <div className="text-center">
@@ -55,7 +71,11 @@ export default function GuruBidangStudiLayout({ children }: { children: React.Re
 
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 <Header user={user} onMenuClick={() => setSidebarOpen(true)} />
-                <main className="flex-1 overflow-y-auto">{children}</main>
+                <main className="flex-1 overflow-y-auto">
+                    <NavigationGuard>
+                        {children}
+                    </NavigationGuard>
+                </main>
                 <Footer />
             </div>
         </div>

@@ -8,6 +8,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
@@ -17,6 +18,7 @@ import { SiswaTable, DetailModal } from "./components/siswa_table";
 import { GlobalStyles, API, getHeaders, parseBackendError, KelompokItem, SiswaItem } from "./components/ui";
 
 export default function DataSiswaClient() {
+    const router = useRouter();
     const { showSessionExpired, handleLogout } = useSession();
 
     const [loading, setLoading] = useState(true);
@@ -41,7 +43,7 @@ export default function DataSiswaClient() {
             setLoading(true);
             try {
                 const token = localStorage.getItem("token");
-                if (!token) { showModal({ type: "warning", title: "Sesi Tidak Valid", message: "Silakan login terlebih dahulu." }); return; }
+                if (!token) { router.replace("/"); return; }
                 const headers = { Authorization: `Bearer ${token}` };
                 const res = await fetch(`${API}/kelompok`, { headers });
                 if (!res.ok) { const err = await parseBackendError(res); throw new Error(err.message); }
@@ -52,7 +54,7 @@ export default function DataSiswaClient() {
             } finally { setLoading(false); }
         };
         fetchData();
-    }, [showModal]);
+    }, [router, showModal]);
 
     // Fetch siswa saat kelompok dipilih
     useEffect(() => {

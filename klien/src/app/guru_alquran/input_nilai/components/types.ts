@@ -2,17 +2,17 @@
  * Nama File: types.ts
  * Fungsi: Konstanta, tipe data, dan helper functions untuk Input Nilai Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 11 Desember 2026
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-al-quran`;
 
 export interface MapelItem { id_mata_pelajaran: number; nama_mapel: string; }
-export interface KelompokItem { id_kelompok: number; nama_kelompok: string; jumlah_siswa: number; }
+export interface KelompokItem { id_kelompok: number; nama_kelompok: string; }
 export interface KomponenPenilaian { id_komponen: number; nama_komponen: string; urutan: number; }
 
 export interface SiswaNilai {
-    id: number; nama: string; nis: string; nisn: string;
+    id: number; nama: string; nis: string; nisn: string; kelas: string;
     nilai_rapor_pts: number | null; deskripsi_pts: string | null; is_locked_pts: boolean;
     nilai_rapor_pas: number | null; deskripsi_pas: string | null; is_locked_pas: boolean;
     nilai: Record<number, number | null>;
@@ -20,10 +20,10 @@ export interface SiswaNilai {
 
 export interface StatusKategori {
     configured: boolean;
-    bobot: { total: number; status: "lengkap" | "belum_100" };
+    bobot: { total: number; status: "lengkap" | "belum_100" | "error" };
     kategori: { covered: boolean; celah: string[] };
-    jenis_penilaian: string;
-    message: string;
+    jenis_penilaian?: string;
+    message?: string;
 }
 
 export const roundNilai = (v: number | null | undefined): number | null => {
@@ -53,8 +53,12 @@ export const validateNilai = (nilai: number | null): string | null => {
 
 export const buildKonfigurasiWarningMessage = (status: StatusKategori): string => {
     const masalah: string[] = [];
-    if (status.bobot.status !== "lengkap") masalah.push(`• Bobot komponen belum 100% (saat ini: ${status.bobot.total}%)\n  Silakan atur di menu "Atur Penilaian" > "Bobot"`);
-    if (!status.kategori.covered) masalah.push(`• Kategori nilai rapor belum lengkap\n  Celah rentang: ${status.kategori.celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
+    if (status.bobot.status !== "lengkap") {
+        masalah.push(`• Bobot komponen belum 100% (saat ini: ${status.bobot.total}%)\n  Silakan atur di menu "Atur Penilaian" > "Bobot"`);
+    }
+    if (!status.kategori.covered) {
+        masalah.push(`• Kategori nilai rapor belum lengkap\n  Celah rentang: ${status.kategori.celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
+    }
     return `Konfigurasi Penilaian Belum Lengkap\n\nMasalah yang ditemukan:\n${masalah.join("\n\n")}\n\nSolusi:\n1. Buka menu "Atur Penilaian"\n2. Atur bobot komponen agar total 100%\n3. Atur kategori nilai rapor agar rentang 0-100 tercover\n4. Setelah selesai, Anda dapat menginput nilai siswa`;
 };
 

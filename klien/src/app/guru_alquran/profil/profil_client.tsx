@@ -8,6 +8,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { UserCircle2, Mail, ShieldCheck, Camera, Save, Loader2, Check, X } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
@@ -18,6 +19,7 @@ const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 o
 const labelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700";
 
 export default function ProfilClient() {
+    const router = useRouter();
     const { showSessionExpired, handleLogout } = useSession();
     const [user, setUser] = useState<ProfilUser | null>(null);
     const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function ProfilClient() {
             setLoading(true);
             try {
                 const token = localStorage.getItem("token");
-                if (!token) { showModal({ type: "warning", title: "Sesi Tidak Valid", message: "Silakan login terlebih dahulu." }); return; }
+                if (!token) { router.replace("/"); return; }
                 const res = await fetch(`${API}/profil`, { headers: { Authorization: `Bearer ${token}` } });
                 if (!res.ok) { const data = await res.json(); throw new Error(data.message || "Gagal memuat profil"); }
                 const data = await res.json();
@@ -65,7 +67,7 @@ export default function ProfilClient() {
             finally { setLoading(false); }
         };
         fetchProfil();
-    }, [showModal]);
+    }, [router, showModal]);
 
     const setField = (k: keyof typeof form, v: string) => setForm((p) => ({ ...p, [k]: v }));
 

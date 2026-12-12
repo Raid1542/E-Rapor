@@ -3,11 +3,10 @@
  * Fungsi: Layout utama untuk seluruh halaman di rute guru-alquran
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 18 November 2026
- * Note: AuthGuard dinonaktifkan sementara untuk pengembangan UI
  */
 
 import type { Metadata } from 'next';
-import GuruAlquranLayout from './components/Layout';
+import GuruAlquranLayout from './components/layout';
 
 export const metadata: Metadata = {
     title: {

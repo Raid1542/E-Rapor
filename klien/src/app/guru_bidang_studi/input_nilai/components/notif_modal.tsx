@@ -1,29 +1,16 @@
-/*
+/**
  * Nama File: notif_modal.tsx
  * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
- *         Self-contained: animasi masuk & keluar pakai transition sendiri.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
 "use client";
-
 import { useState, useEffect, useRef, ReactNode } from "react";
 import { CheckCircle2, AlertCircle, ShieldAlert, WifiOff, X } from "lucide-react";
 
 export type ModalType = "success" | "error" | "warning" | "network" | "confirm";
-
-export interface ModalConfig {
-    type: ModalType;
-    title: string;
-    message: string;
-    onConfirm?: () => void;
-}
-
-interface NotifModalProps {
-    modal: ModalConfig;
-    onClose: () => void;
-}
+export interface ModalConfig { type: ModalType; title: string; message: string; onConfirm?: () => void; }
 
 const MODAL_STYLES: Record<ModalType, { icon: ReactNode; iconBg: string; ring: string; btn: string }> = {
     success: { icon: <CheckCircle2 className="h-9 w-9 text-green-500" />, iconBg: "bg-green-50", ring: "ring-green-100", btn: "bg-green-600 hover:bg-green-700" },
@@ -33,7 +20,7 @@ const MODAL_STYLES: Record<ModalType, { icon: ReactNode; iconBg: string; ring: s
     confirm: { icon: <ShieldAlert className="h-9 w-9 text-orange-500" />, iconBg: "bg-orange-50", ring: "ring-orange-100", btn: "bg-orange-600 hover:bg-orange-700" },
 };
 
-export default function NotifModal({ modal, onClose }: NotifModalProps) {
+export default function NotifModal({ modal, onClose }: { modal: ModalConfig; onClose: () => void }) {
     const s = MODAL_STYLES[modal.type];
     const isConfirm = modal.type === "confirm";
     const [entered, setEntered] = useState(false);
@@ -41,22 +28,18 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
     const closeTimerRef = useRef<number | null>(null);
 
     useEffect(() => {
-        setClosing(false);
-        setEntered(false);
+        setClosing(false); setEntered(false);
         if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
         const id = requestAnimationFrame(() => setEntered(true));
         return () => cancelAnimationFrame(id);
     }, [modal]);
 
     const open = entered && !closing;
-
     const handleClose = () => {
         if (closing) return;
         setClosing(true);
         closeTimerRef.current = window.setTimeout(() => { closeTimerRef.current = null; onClose(); }, 200);
     };
-
-    const handleConfirm = () => { modal.onConfirm?.(); handleClose(); };
 
     return (
         <div className={`fixed inset-0 z-[120] flex items-center justify-center p-4 transition-opacity duration-200 ease-out ${open ? "opacity-100" : "opacity-0"}`}>
@@ -75,10 +58,10 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
                 {isConfirm ? (
                     <div className="flex gap-2.5">
                         <button onClick={handleClose} className="flex-1 rounded-xl border-2 border-gray-200 bg-white py-2.5 text-sm font-bold text-gray-600 transition-colors hover:bg-gray-50">Batal</button>
-                        <button onClick={handleConfirm} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">Simpan</button>
+                        <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">Simpan</button>
                     </div>
                 ) : (
-                    <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
+                    <button onClick={handleClose} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
                 )}
             </div>
         </div>

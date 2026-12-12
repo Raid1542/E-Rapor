@@ -2,7 +2,7 @@
  * Nama File: ui.tsx
  * Fungsi: GlobalStyles, NilaiBadge, helper sortKomponen.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 11 Desember 2026
  */
 
 "use client";
@@ -48,7 +48,6 @@ export const NilaiBadge = ({ nilai }: { nilai: number | null | undefined }) => {
     );
 };
 
-// Urutan: UH 1-5 → PTS → PAS
 export const sortKomponen = (list: any[]) => {
     return [...list].sort((a, b) => {
         const isUH_a = /^UH[\s\-_]*\d+$/i.test(a.nama_komponen);

@@ -1,4 +1,4 @@
-/*
+/**
  * Nama File: excelTemplate.js
  * Fungsi: Generate template Excel untuk input nilai GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
@@ -6,13 +6,13 @@
  */
 
 const ExcelJS = require('exceljs');
-const model = require('../../../models/guru_bidang_studi/penilaianNilaiModel');
 
 const colors = {
     primary: 'FFEA580C', primaryDark: 'FF9A3412', white: 'FFFFFFFF',
     black: 'FF000000', gray: 'FF6B7280', lightOrange: 'FFFFF7ED',
     lightGray: 'FFF9FAFB', border: 'FFE5E7EB', green: 'FF16A34A', red: 'FFDC2626',
 };
+
 const thinBorder = {
     top: { style: 'thin', color: { argb: colors.border } },
     left: { style: 'thin', color: { argb: colors.border } },

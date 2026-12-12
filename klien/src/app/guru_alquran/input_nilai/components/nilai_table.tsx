@@ -2,7 +2,7 @@
  * Nama File: nilai_table.tsx
  * Fungsi: Tabel nilai siswa dengan semua komponen (UH→PTS→PAS).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 11 Desember 2026
  */
 
 "use client";
@@ -34,7 +34,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                     <GraduationCap size={32} className="text-orange-300" />
                 </div>
                 <p className="text-lg font-bold text-gray-500">{searchQuery ? "Siswa Tidak Ditemukan" : "Belum Ada Data Siswa"}</p>
-                <p className="mt-1 text-sm text-gray-400">{searchQuery ? "Tidak ada siswa yang cocok dengan pencarian." : "Pilih kelompok dan mata pelajaran untuk melihat daftar siswa."}</p>
+                <p className="mt-1 text-sm text-gray-400">{searchQuery ? "Tidak ada siswa yang cocok dengan pencarian." : "Pilih mata pelajaran dan kelompok untuk melihat daftar siswa."}</p>
             </div>
         );
     }
@@ -47,7 +47,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                         <tr className="bg-gradient-to-r from-orange-600 to-orange-500">
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">No.</th>
                             <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-white">Nama Siswa</th>
-<th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
+                            <th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NISN</th>
                             {komponenSorted.map((k) => {
                                 const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);
@@ -81,7 +81,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                                     <tr key={siswa.id} className="transition-colors duration-150 hover:bg-orange-50/60">
                                         <td className="px-4 py-3 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
                                         <td className="px-4 py-3"><p className="truncate font-semibold text-gray-900" title={siswa.nama}>{siswa.nama}</p></td>
-<td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis}</td>
+                                        <td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis}</td>
                                         <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nisn}</td>
                                         {komponenSorted.map((k) => {
                                             const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);
