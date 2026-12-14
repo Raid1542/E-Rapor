@@ -46,8 +46,7 @@ export const validateNilai = (nilai: number | null): string | null => {
     if (nilai === null) return null;
     if (typeof nilai !== "number" || isNaN(nilai)) return "Nilai harus berupa angka";
     if (!Number.isInteger(nilai)) return "Nilai harus bilangan bulat (tanpa desimal)";
-    if (nilai < 0) return "Nilai tidak boleh negatif (< 0)";
-    if (nilai > 100) return "Nilai tidak boleh lebih dari 100";
+    if (nilai < 0 || nilai > 100) return "Nilai harus di rentang 0-100";
     return null;
 };
 

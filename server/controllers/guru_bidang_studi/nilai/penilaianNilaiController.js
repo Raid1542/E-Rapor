@@ -3,7 +3,6 @@
  * Fungsi: Controller input nilai GBS (tipis, delegasi ke model + helper Excel).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
- * Update: 11 Desember 2026 - Fix req.body→req.query di import + fallback bobot PTS
  */
 
 const db = require('../../../config/db');
@@ -40,7 +39,7 @@ const ambilCelahKategori = (statusCheck, jenis) => {
 
 // ====== CONTROLLERS ======
 
-// GET /nilai/:mapelId/:kelasId
+// GET /nilai/:mapelId/:kelasId — daftar siswa + nilai + rapor
 exports.getNilaiByMapelAndKelas = async (req, res) => {
     try {
         const { mapelId, kelasId } = req.params;
@@ -62,8 +61,19 @@ exports.getNilaiByMapelAndKelas = async (req, res) => {
         const siswaRows = await model.getSiswaByKelas(kelasIdNum, indukId);
         const komponenList = await model.getKomponenPenilaian();
 
+        const [mapelRows] = await db.execute(`SELECT nama_mapel FROM mata_pelajaran WHERE id_mata_pelajaran = ?`, [mapelIdNum]);
+        const namaMapel = mapelRows[0]?.nama_mapel || 'Mata Pelajaran';
+
         if (siswaRows.length === 0) {
-            return res.json({ success: true, siswaList: [], komponen: komponenList, kelas: kelasNama, jenis_penilaian_aktif: jenisAktif, bobot_sudah_diatur: false });
+            return res.json({
+                success: true,
+                kelas: kelasIdNum,
+                nama_mapel: namaMapel,
+                komponen: komponenList,
+                siswaList: [],
+                jenis_penilaian_aktif: jenisAktif,
+                semester: ta.semester,
+            });
         }
 
         const siswaIds = siswaRows.map((s) => s.id_siswa);
@@ -99,7 +109,16 @@ exports.getNilaiByMapelAndKelas = async (req, res) => {
             };
         });
 
-        return res.json({ success: true, siswaList, komponen: komponenList, kelas: kelasNama, jenis_penilaian_aktif: jenisAktif, bobot_sudah_diatur: bobotSudahDiatur });
+        return res.json({
+            success: true,
+            kelas: kelasIdNum,
+            nama_mapel: namaMapel,
+            bobotSudahDiatur,
+            komponen: komponenList,
+            siswaList,
+            jenis_penilaian_aktif: jenisAktif,
+            semester: ta.semester,
+        });
     } catch (err) {
         console.error('Error getNilaiByMapelAndKelas:', err);
         return res.status(500).json({ success: false, message: 'Gagal mengambil data nilai' });
@@ -164,7 +183,7 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
                 }
                 const parsed = parseFloat(val);
                 if (isNaN(parsed)) { await connection.rollback(); return res.status(400).json({ success: false, message: 'Nilai harus angka.' }); }
-                const numVal = Math.min(100, Math.max(0, Math.round(parsed)));
+                const numVal = Math.min(100, Math.max(0, Math.floor(parsed)));
                 await model.upsertNilaiDetail(connection, siswaIdNum, mapelIdNum, semesterId, kId, numVal, userId);
             }
 
@@ -175,7 +194,6 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
             const nilaiFromDB = {};
             detailRows.forEach((r) => { if (r.nilai != null) nilaiFromDB[r.komponen_id] = parseFloat(r.nilai); });
 
-            // 🔧 FIX: Fallback bobot PTS = 100% jika DB kosong
             const bobotMap = await model.getBobotLengkap(mapelIdNum, semesterId, kelasIdNum);
             let finalBobotMap = bobotMap;
             if (jenis === 'PTS' && bobotMap.size === 0) {
@@ -266,7 +284,6 @@ exports.importNilaiExcelGBS = async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ success: false, message: 'File Excel wajib diupload' });
 
-        // 🔧 FIX: baca dari req.query (sesuai frontend & pola GAQ)
         const { mapel_id: mapelId, kelas_id: kelasId } = req.query;
         const { userId, semesterId, indukId, semester, jenis } = getContext(req);
         const mapelIdNum = Number(mapelId);
@@ -298,11 +315,11 @@ exports.importNilaiExcelGBS = async (req, res) => {
     }
 };
 
-// GET /nilai/cek-status-kategori
+// GET /nilai/cek-status-kategori — cek kelengkapan konfigurasi (bobot + kategori)
 exports.cekStatusKategoriAkademikGBS = async (req, res) => {
     try {
         const { mapel_id, kelas_id } = req.query;
-        const { userId, semesterId, jenis } = getContext(req);
+        const { userId, semesterId, semester, jenis } = getContext(req);
         const mapelIdNum = Number(mapel_id);
         const kelasIdNum = Number(kelas_id);
 
@@ -312,7 +329,18 @@ exports.cekStatusKategoriAkademikGBS = async (req, res) => {
         if (!hasAccess) return res.status(403).json({ success: false, message: 'Akses ditolak.' });
 
         const statusCheck = await model.cekStatusKonfigurasi(mapelIdNum, kelasIdNum, semesterId, jenis);
-        return res.json({ success: true, data: statusCheck });
+
+        return res.json({
+            success: true,
+            data: {
+                configured: statusCheck.configured,
+                bobot: statusCheck.bobot,
+                kategori: statusCheck.kategori,
+                jenis_penilaian: jenis,
+                semester,
+                message: statusCheck.configured ? 'Konfigurasi lengkap' : 'Konfigurasi belum lengkap',
+            },
+        });
     } catch (err) {
         console.error('Error cekStatusKategoriAkademikGBS:', err);
         return res.status(500).json({ success: false, message: 'Gagal mengecek status konfigurasi' });

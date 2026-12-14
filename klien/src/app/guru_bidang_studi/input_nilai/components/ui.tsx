@@ -1,11 +1,12 @@
-/**
+/*
  * Nama File: ui.tsx
  * Fungsi: GlobalStyles, NilaiBadge, helper sortKomponen.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Juli 2026
+ * Tanggal: 11 Desember 2026
  */
 
 "use client";
+
 import { roundNilai } from "./types";
 
 export const GlobalStyles = () => (

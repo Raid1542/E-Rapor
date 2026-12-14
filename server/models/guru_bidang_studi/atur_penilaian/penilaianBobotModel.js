@@ -247,27 +247,37 @@ const hitungNilaiRaporSiswa = (params) => {
     if (jenisAktif === 'PTS') {
         nilaiRapor = ptsKomponen ? (nilaiFromDB[ptsKomponen.id_komponen] || 0) : 0;
     } else {
-        const nilaiUH = uhKomponenIds
-            .map(id => nilaiFromDB[id])
-            .filter(v => v != null && !isNaN(v));
+        // PAS: hitung total skor UH × bobot masing-masing
+        let totalSkorUH = 0;
+        let totalBobotUH = 0;
+        
+        for (const id of uhKomponenIds) {
+            const nilai = nilaiFromDB[id];
+            const bobot = bobotMap.get(id) || 0;
+            if (nilai != null && !isNaN(nilai)) {
+                totalSkorUH += nilai * bobot;
+                totalBobotUH += bobot;
+            }
+        }
 
-        const rataUH = nilaiUH.length > 0 ? nilaiUH.reduce((a, b) => a + b, 0) / nilaiUH.length : 0;
         const nilaiPAS = pasKomponen ? (nilaiFromDB[pasKomponen.id_komponen] || 0) : 0;
-
-        const totalBobotUH = uhKomponenIds.reduce((sum, id) => sum + (bobotMap.get(id) || 0), 0);
         const bobotPTS = ptsKomponen ? (bobotMap.get(ptsKomponen.id_komponen) || 0) : 0;
         const bobotPAS = pasKomponen ? (bobotMap.get(pasKomponen.id_komponen) || 0) : 0;
 
         const totalBobot = totalBobotUH + bobotPTS + bobotPAS;
 
         if (totalBobot > 0) {
-            nilaiRapor = ((rataUH * totalBobotUH) + (nilaiPTSFinal * bobotPTS) + (nilaiPAS * bobotPAS)) / totalBobot;
+            nilaiRapor = (totalSkorUH + (nilaiPTSFinal * bobotPTS) + (nilaiPAS * bobotPAS)) / totalBobot;
         } else {
+            const nilaiUH = uhKomponenIds
+                .map(id => nilaiFromDB[id])
+                .filter(v => v != null && !isNaN(v));
+            const rataUH = nilaiUH.length > 0 ? nilaiUH.reduce((a, b) => a + b, 0) / nilaiUH.length : 0;
             nilaiRapor = (rataUH + nilaiPTSFinal + nilaiPAS) / 3;
         }
     }
 
-    return Math.round(nilaiRapor);
+    return Math.floor(nilaiRapor);
 };
 
 // Hitung ulang nilai rapor semua siswa setelah bobot berubah

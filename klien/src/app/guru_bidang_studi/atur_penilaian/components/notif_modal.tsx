@@ -1,8 +1,8 @@
-/*
+/**
  * Nama File: notif_modal.tsx
  * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Juli 2026
+ * Tanggal: 10 Desember 2026
  */
 
 "use client";
@@ -40,18 +40,21 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
     const closeTimerRef = useRef<number | null>(null);
 
     useEffect(() => {
-        setClosing(false); setEntered(false);
+        setClosing(false);
+        setEntered(false);
         if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
         const id = requestAnimationFrame(() => setEntered(true));
         return () => cancelAnimationFrame(id);
     }, [modal]);
 
     const open = entered && !closing;
+
     const handleClose = () => {
         if (closing) return;
         setClosing(true);
         closeTimerRef.current = window.setTimeout(() => { closeTimerRef.current = null; onClose(); }, 200);
     };
+
     const handleConfirm = () => { modal.onConfirm?.(); handleClose(); };
 
     return (
@@ -74,7 +77,7 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
                         <button onClick={handleConfirm} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">Simpan</button>
                     </div>
                 ) : (
-                    <button onClick={handleClose} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
+                    <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
                 )}
             </div>
         </div>

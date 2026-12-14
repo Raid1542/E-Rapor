@@ -1,42 +1,20 @@
-/*
+/**
  * Nama File: types.ts
- * Fungsi: Konstanta, tipe data, dan helper functions untuk Input Nilai GBS.
+ * Fungsi: Konstanta, tipe data, dan helper untuk Atur Penilaian GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Juli 2026
+ * Tanggal: 10 Desember 2026
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-bidang-studi`;
+export const MAX_CHAR = { akademik: 200 };
 
 export interface MapelItem { id_mata_pelajaran: number; nama_mapel: string; }
 export interface KelasItem { id_kelas: number; nama_kelas: string; }
 export interface KomponenPenilaian { id_komponen: number; nama_komponen: string; urutan: number; }
-
-export interface SiswaNilai {
-    id: number; nama: string; nis: string; nisn: string; kelas: string;
-    nilai_rapor_pts: number | null; deskripsi_pts: string | null; is_locked_pts: boolean;
-    nilai_rapor_pas: number | null; deskripsi_pas: string | null; is_locked_pas: boolean;
-    nilai: Record<number, number | null>;
-}
-
-export interface StatusKategori {
-    configured: boolean;
-    bobot: { total: number; status: "lengkap" | "belum_100" | "error" };
-    kategori: {
-        covered?: boolean;
-        celah?: string[];
-        pts?: { covered: boolean; celah: string[] };
-        pas?: { covered: boolean; celah: string[] };
-    };
-    jenis_penilaian?: string;
-    message?: string;
-    periode_aktif?: string;
-}
-
-export const roundNilai = (v: number | null | undefined): number | null => {
-    if (v === null || v === undefined) return null;
-    const n = Math.round(parseFloat(String(v)));
-    return isNaN(n) ? null : n;
-};
+export interface KategoriItem { id: number; min_nilai: number; max_nilai: number; deskripsi: string; urutan: number; }
+export interface BobotItem { komponen_id: number; bobot: number; }
+export interface CoverageInfo { covered: boolean; gaps?: string[]; }
+export interface BatchKategoriItem { id?: number; min_nilai: number; max_nilai: number; deskripsi: string; isNew?: boolean; }
 
 export const getHeaders = () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -48,48 +26,52 @@ export const parseBackendError = async (res: Response): Promise<{ message: strin
     catch { return { message: "Gagal memproses response dari server" }; }
 };
 
-export const validateNilai = (nilai: number | null): string | null => {
-    if (nilai === null) return null;
-    if (typeof nilai !== "number" || isNaN(nilai)) return "Nilai harus berupa angka";
-    if (!Number.isInteger(nilai)) return "Nilai harus bilangan bulat (tanpa desimal)";
-    if (nilai < 0) return "Nilai tidak boleh negatif (< 0)";
-    if (nilai > 100) return "Nilai tidak boleh lebih dari 100";
-    return null;
+export const hasOverLimit = (deskripsi: string, max: number): boolean => (deskripsi || "").trim().length > max;
+
+export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: boolean; errors: string[] } => {
+    const errors: string[] = [];
+    if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+    batch.forEach((k, i) => {
+        if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
+        else {
+            if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
+            if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min (${k.min_nilai}) harus < Max (${k.max_nilai}).`);
+            if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Range minimal 3 poin.`);
+        }
+        if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
+        else if (k.deskripsi.trim().length > MAX_CHAR.akademik) errors.push(`Baris ${i + 1}: Deskripsi maksimal ${MAX_CHAR.akademik} karakter.`);
+    });
+    const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+    const covered = new Set<number>();
+    let hasOverlap = false;
+    sorted.forEach((k) => {
+        for (let i = Math.floor(k.min_nilai); i <= Math.floor(k.max_nilai); i++) {
+            if (covered.has(i)) hasOverlap = true;
+            covered.add(i);
+        }
+    });
+    if (hasOverlap) errors.push("Ada overlap pada range nilai.");
+    return { valid: errors.length === 0, errors };
 };
 
-// Handle struktur GAQ (kategori.covered) dan GBS (kategori.pts/pas)
-export const buildKonfigurasiWarningMessage = (status: StatusKategori): string => {
-    const masalah: string[] = [];
-    const jenis = status.jenis_penilaian || status.periode_aktif || "PTS";
-
-    if (status.bobot.status !== "lengkap") {
-        masalah.push(`• Bobot komponen belum 100% (saat ini: ${status.bobot.total}%)\n  Silakan atur di menu "Atur Penilaian" > "Bobot"`);
+export const hasBatchChanges = (current: BatchKategoriItem[], original: BatchKategoriItem[]): boolean => {
+    if (original.length === 0) return true;
+    if (current.length !== original.length) return true;
+    const sc = [...current].sort((a, b) => a.min_nilai - b.min_nilai);
+    const so = [...original].sort((a, b) => a.min_nilai - b.min_nilai);
+    for (let i = 0; i < sc.length; i++) {
+        if (Number(sc[i].min_nilai) !== Number(so[i].min_nilai)) return true;
+        if (Number(sc[i].max_nilai) !== Number(so[i].max_nilai)) return true;
+        if (sc[i].deskripsi.trim() !== so[i].deskripsi.trim()) return true;
     }
-
-    const kategoriData = status.kategori;
-    let celah: string[] = [];
-    let covered = false;
-
-    if ("covered" in kategoriData && typeof kategoriData.covered === "boolean") {
-        covered = kategoriData.covered as boolean;
-        celah = (kategoriData.celah as string[]) || [];
-    } else if (jenis === "PTS" && "pts" in kategoriData) {
-        covered = kategoriData.pts!.covered;
-        celah = kategoriData.pts!.celah || [];
-    } else if (jenis === "PAS" && "pas" in kategoriData) {
-        covered = kategoriData.pas!.covered;
-        celah = kategoriData.pas!.celah || [];
-    }
-
-    if (!covered) {
-        masalah.push(`• Kategori nilai rapor belum lengkap\n  Celah rentang: ${celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
-    }
-
-    return `Konfigurasi Penilaian Belum Lengkap\n\nMasalah yang ditemukan:\n${masalah.join("\n\n")}\n\nSolusi:\n1. Buka menu "Atur Penilaian"\n2. Atur bobot komponen agar total 100%\n3. Atur kategori nilai rapor agar rentang 0-100 tercover\n4. Setelah selesai, Anda dapat menginput nilai siswa`;
+    return false;
 };
 
-export const isKomponenAktif = (nama: string, jenis: "PTS" | "PAS" | null): boolean => {
-    if (!jenis) return false;
-    if (jenis === "PTS") return /^PTS$/i.test(nama);
-    return /^UH[\s\-_]*\d+$/i.test(nama) || /^PAS$/i.test(nama);
+export const getRowErrors = (k: BatchKategoriItem): string[] => {
+    const errors: string[] = [];
+    if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push("Nilai tidak valid");
+    else if (k.min_nilai >= k.max_nilai) errors.push(`Min (${k.min_nilai}) >= Max (${k.max_nilai})`);
+    else if (k.max_nilai - k.min_nilai < 3) errors.push("Range minimal 3 poin");
+    if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push("Deskripsi minimal 3 karakter");
+    return errors;
 };

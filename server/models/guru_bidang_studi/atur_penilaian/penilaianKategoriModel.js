@@ -174,24 +174,24 @@ const cekCoverage0to100 = async (mapelId, semesterId, kelasId, jenisPenilaian = 
         const gaps = [];
 
         if (kategoriRows.length === 0) {
-            return { covered: false, gaps: [{ aspek: 'Akademik', gap: '0-100' }] };
+            return { covered: false, gaps: ['0-100'] };
         }
 
         if (kategoriRows[0].min_nilai > 0) {
-            gaps.push({ aspek: 'Akademik', gap: `0-${kategoriRows[0].min_nilai - 1}` });
+            gaps.push(`0-${kategoriRows[0].min_nilai - 1}`);
         }
 
         for (let i = 0; i < kategoriRows.length - 1; i++) {
             const currentMax = kategoriRows[i].max_nilai;
             const nextMin = kategoriRows[i + 1].min_nilai;
             if (nextMin > currentMax + 1) {
-                gaps.push({ aspek: 'Akademik', gap: `${currentMax + 1}-${nextMin - 1}` });
+                gaps.push(`${currentMax + 1}-${nextMin - 1}`);
             }
         }
 
         const lastMax = kategoriRows[kategoriRows.length - 1].max_nilai;
         if (lastMax < 100) {
-            gaps.push({ aspek: 'Akademik', gap: `${lastMax + 1}-100` });
+            gaps.push(`${lastMax + 1}-100`);
         }
 
         return { covered: gaps.length === 0, gaps };

@@ -3,7 +3,6 @@
  * Fungsi: Parsing & import nilai dari Excel untuk GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
- * Update: 11 Desember 2026 - Fix fallback bobot PTS di hitungDanSimpanRapor
  */
 
 const ExcelJS = require('exceljs');
@@ -68,7 +67,7 @@ const validateNilaiCell = (nilaiStr, namaKomponen, rowIndex) => {
     const nilai = parseFloat(nilaiStr);
     if (isNaN(nilai)) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": bukan angka valid.` };
     if (nilai < 0 || nilai > 100) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": Nilai ${nilai} di luar rentang 0-100.` };
-    return { nilaiBulat: Math.round(nilai) };
+    return { nilaiBulat: Math.floor(nilai) };
 };
 
 // Proses 1 baris siswa
@@ -118,7 +117,6 @@ const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum,
         [mapelIdNum, semesterId, ...processedSiswaIds]
     );
 
-    // 🔧 FIX: Ambil bobot + fallback PTS = 100% jika DB kosong (sama pola GAQ)
     let bobotMap = await model.getBobotLengkap(mapelIdNum, semesterId, kelasIdNum);
     if (jenis === 'PTS' && bobotMap.size === 0) {
         const komponenList = await model.getKomponenPenilaian();

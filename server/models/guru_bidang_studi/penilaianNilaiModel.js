@@ -183,7 +183,7 @@ const hitungRapor = (nilaiFromDB, bobotMap, komponenRows, jenis) => {
     }
 
     if (totalBobot === 0) return null;
-    return Math.round(totalSkor / totalBobot);
+    return Math.floor(totalSkor / totalBobot);
 };
 
 // Cari deskripsi rapor berdasarkan rentang nilai

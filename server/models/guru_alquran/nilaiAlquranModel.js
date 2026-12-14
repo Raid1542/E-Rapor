@@ -1,4 +1,4 @@
-/*
+/**
  * Nama File: nilaiAlquranModel.js
  * Fungsi: Model input nilai Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
@@ -76,20 +76,19 @@ exports.getKategoriUntukDeskripsi = async (kelompokId, mapelId, tahunAjaranId, j
     return rows;
 };
 
-// Insert atau update nilai detail siswa
-exports.upsertNilaiDetail = async (siswaId, mapelId, tahunAjaranId, komponenId, nilai, userId) => {
-    const [existing] = await db.execute(
+exports.upsertNilaiDetail = async (siswaId, mapelId, tahunAjaranId, komponenId, nilai, userId, connection = db) => {
+    const [existing] = await connection.execute(
         `SELECT id_nilai_detail FROM nilai_detail
          WHERE siswa_id = ? AND mapel_id = ? AND tahun_ajaran_id = ? AND komponen_id = ?`,
         [siswaId, mapelId, tahunAjaranId, komponenId]
     );
     if (existing.length > 0) {
-        await db.execute(
+        await connection.execute(
             'UPDATE nilai_detail SET nilai = ?, updated_at = NOW() WHERE id_nilai_detail = ?',
             [nilai, existing[0].id_nilai_detail]
         );
     } else {
-        await db.execute(
+        await connection.execute(
             `INSERT INTO nilai_detail (siswa_id, mapel_id, tahun_ajaran_id, komponen_id, nilai, created_by_user_id)
              VALUES (?, ?, ?, ?, ?, ?)`,
             [siswaId, mapelId, tahunAjaranId, komponenId, nilai, userId]
@@ -132,7 +131,7 @@ exports.hitungRapor = (nilaiMap, bobotRows, jenisPenilaian) => {
         totalSkor += v * parseFloat(b.bobot);
     }
     if (totalBobot === 0) return null;
-    return Math.round(totalSkor / totalBobot);
+    return Math.floor(totalSkor / totalBobot);
 };
 
 // Cari deskripsi rapor berdasarkan rentang nilai

@@ -1,56 +1,23 @@
 /**
  * Nama File: dashboardController.js
- * Fungsi: Controller dashboard guru bidang studi (statistik, progress, detail komponen).
- *         Menampilkan konfigurasi detail dengan validasi range gap.
+ * Fungsi: Controller dashboard guru bidang studi — ringkas, batch processing, payload minim.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
 const db = require('../../config/db');
 
-/**
- * Cek gap dalam range nilai.
- */
-const checkRangeGaps = (rows, minExpected = 0, maxExpected = 100, minField = 'min_nilai', maxField = 'max_nilai') => {
-    const gaps = [];
-    if (rows.length === 0) return gaps;
-
-    const sorted = [...rows].sort((a, b) => parseFloat(a[minField]) - parseFloat(b[minField]));
-    let currentEnd = minExpected;
-
-    sorted.forEach(row => {
-        const rowMin = parseFloat(row[minField]);
-        const rowMax = parseFloat(row[maxField]);
-
-        if (rowMin > currentEnd + 0.01) {
-            gaps.push(`${currentEnd}-${rowMin}`);
-        }
-
-        currentEnd = Math.max(currentEnd, rowMax);
-    });
-
-    if (currentEnd < maxExpected - 0.01) {
-        gaps.push(`${currentEnd}-${maxExpected}`);
-    }
-
-    return gaps;
-};
-
-/**
- * Ambil data dashboard lengkap untuk guru bidang studi.
- */
+// GET /dashboard — ringkasan on-the-point untuk guru bidang studi
 exports.getDashboardData = async (req, res) => {
     try {
         const userId = req.user.id;
 
-        // Ambil tahun ajaran aktif
+        // 1. Info tahun ajaran aktif
         const [taRows] = await db.execute(`
-        SELECT id_tahun_ajaran, id_tahun_ajaran_induk, tahun_ajaran, semester,
-                status_pts, status_pas, tanggal_pembagian_pts, tanggal_pembagian_pas
-        FROM tahun_ajaran 
-        WHERE status = 'aktif' 
-        LIMIT 1
-    `);
+            SELECT id_tahun_ajaran, id_tahun_ajaran_induk, tahun_ajaran, semester,
+                   status_pts, status_pas, tanggal_pembagian_pts, tanggal_pembagian_pas
+            FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1
+        `);
 
         if (taRows.length === 0) {
             return res.status(404).json({
@@ -64,41 +31,29 @@ exports.getDashboardData = async (req, res) => {
         const semesterId = ta.id_tahun_ajaran;
         const indukId = ta.id_tahun_ajaran_induk;
 
-        // Tentukan jenis penilaian aktif (PTS/PAS)
+        // 2. Tentukan jenis penilaian aktif
         let jenisPenilaianAktif = null;
-        if (ta.status_pts === 'aktif') {
-            jenisPenilaianAktif = 'PTS';
-        } else if (ta.status_pas === 'aktif') {
-            jenisPenilaianAktif = 'PAS';
-        }
+        if (ta.status_pts === 'aktif') jenisPenilaianAktif = 'PTS';
+        else if (ta.status_pas === 'aktif') jenisPenilaianAktif = 'PAS';
+        else if (ta.status_pts === 'selesai') jenisPenilaianAktif = 'PTS';
+        else if (ta.status_pas === 'selesai') jenisPenilaianAktif = 'PAS';
 
-        // Hitung total kelas unik
-        const [kelasUnikResult] = await db.execute(
-            'SELECT COUNT(DISTINCT kelas_id) AS total FROM pembelajaran WHERE user_id = ? AND tahun_ajaran_id = ?',
-            [userId, semesterId]
-        );
-        const totalKelasUnik = kelasUnikResult[0]?.total || 0;
+        // 3. Mapel yang diajar + total kelas + total siswa (1 query, bukan loop)
+        const [mapelRows] = await db.execute(`
+            SELECT 
+                mp.id_mata_pelajaran, mp.nama_mapel,
+                COUNT(DISTINCT p.kelas_id) AS total_kelas,
+                COUNT(DISTINCT sk.siswa_id) AS total_siswa
+            FROM pembelajaran p
+            JOIN mata_pelajaran mp ON p.mapel_id = mp.id_mata_pelajaran
+            LEFT JOIN siswa_kelas sk ON sk.kelas_id = p.kelas_id 
+                AND sk.id_tahun_ajaran_induk = ?
+            WHERE p.user_id = ? AND p.tahun_ajaran_id = ? AND mp.jenis = 'pilihan'
+            GROUP BY mp.id_mata_pelajaran, mp.nama_mapel
+            ORDER BY mp.nama_mapel
+        `, [indukId, userId, semesterId]);
 
-        // Hitung total siswa unik
-        const [siswaUnikResult] = await db.execute(`
-        SELECT COUNT(DISTINCT sk.siswa_id) AS total 
-        FROM siswa_kelas sk
-        WHERE sk.kelas_id IN (SELECT DISTINCT kelas_id FROM pembelajaran WHERE user_id = ? AND tahun_ajaran_id = ?)
-        AND sk.id_tahun_ajaran_induk = ?
-    `, [userId, semesterId, indukId]);
-        const totalSiswaUnik = siswaUnikResult[0]?.total || 0;
-
-        // Ambil mapel pilihan yang diajar
-        const [mapelDasar] = await db.execute(`
-        SELECT mp.id_mata_pelajaran, mp.nama_mapel, mp.jenis, COUNT(DISTINCT p.kelas_id) AS total_kelas_per_mapel
-        FROM pembelajaran p
-        JOIN mata_pelajaran mp ON p.mapel_id = mp.id_mata_pelajaran
-        WHERE p.user_id = ? AND p.tahun_ajaran_id = ? AND mp.jenis = 'pilihan'
-        GROUP BY mp.id_mata_pelajaran, mp.nama_mapel, mp.jenis
-        ORDER BY mp.nama_mapel
-    `, [userId, semesterId]);
-
-        if (mapelDasar.length === 0) {
+        if (mapelRows.length === 0) {
             return res.status(403).json({
                 success: false,
                 message: 'Anda belum ditugaskan mengajar mapel apapun.',
@@ -106,225 +61,162 @@ exports.getDashboardData = async (req, res) => {
             });
         }
 
-        // Ambil total komponen penilaian
-        const [komponenRows] = await db.execute(
-            'SELECT id_komponen, nama_komponen FROM komponen_penilaian ORDER BY urutan'
-        );
-        const totalKomponen = komponenRows.length;
-        const ptsKomponen = komponenRows.find(k => /^PTS$/i.test(k.nama_komponen));
+        const totalKelas = mapelRows.reduce((sum, m) => sum + Number(m.total_kelas), 0);
+        const totalSiswa = mapelRows.reduce((sum, m) => sum + Number(m.total_siswa), 0);
+        const mapelIds = mapelRows.map(m => m.id_mata_pelajaran);
 
-        const mataPelajaranList = [];
-        let totalPenilaianAda = 0;
-        let totalPenilaianDibutuhkan = 0;
-
-        // Konfigurasi detail untuk validasi range gap
-        let konfigurasiLengkap = true;
-        const konfigurasiDetail = {
-            akademik: { lengkap: true, missing: [], gaps: [] },
-            bobot: { lengkap: true, missing: [] },
-            summary: []
-        };
-
-        // Loop setiap mapel
-        for (const mapel of mapelDasar) {
-            // Hitung total siswa per mapel
-            const [totalSiswaPerMapelResult] = await db.execute(`
-        SELECT COUNT(DISTINCT sk.siswa_id) AS total
-        FROM siswa_kelas sk
-        WHERE sk.kelas_id IN (
-            SELECT kelas_id FROM pembelajaran 
-            WHERE user_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?
-        )
-        AND sk.id_tahun_ajaran_induk = ?
-        `, [userId, mapel.id_mata_pelajaran, semesterId, indukId]);
-
-            const totalSiswaMapel = totalSiswaPerMapelResult[0]?.total || 0;
-            totalPenilaianDibutuhkan += totalSiswaMapel;
-
-            // Hitung siswa yang sudah lengkap
-            let sudahLengkap = 0;
-
-            if (jenisPenilaianAktif === 'PTS' && ptsKomponen) {
-                const [ptsResult] = await db.execute(`
-            SELECT COUNT(DISTINCT nd.siswa_id) AS total
-            FROM nilai_detail nd
-            WHERE nd.mapel_id = ? AND nd.tahun_ajaran_id = ? AND nd.komponen_id = ? AND nd.nilai IS NOT NULL
-            AND nd.siswa_id IN (
-                SELECT sk.siswa_id FROM siswa_kelas sk
-                WHERE sk.kelas_id IN (SELECT kelas_id FROM pembelajaran WHERE user_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?)
-                AND sk.id_tahun_ajaran_induk = ?
-            )
-        `, [mapel.id_mata_pelajaran, semesterId, ptsKomponen.id_komponen, userId, mapel.id_mata_pelajaran, semesterId, indukId]);
-                sudahLengkap = ptsResult[0]?.total || 0;
-            } else if (jenisPenilaianAktif === 'PAS') {
-                const [lengkapResult] = await db.execute(`
-            SELECT COUNT(*) AS total FROM (
-                SELECT nd.siswa_id, COUNT(DISTINCT nd.komponen_id) as jumlah_komponen
+        // 4. Progress per mapel (1 query, bukan loop)
+        let progressMap = new Map();
+        
+        if (jenisPenilaianAktif === 'PTS') {
+            const [ptsRows] = await db.execute(`
+                SELECT nd.mapel_id, COUNT(DISTINCT nd.siswa_id) AS sudah_dinilai
                 FROM nilai_detail nd
-                WHERE nd.mapel_id = ? AND nd.tahun_ajaran_id = ? AND nd.nilai IS NOT NULL
-                AND nd.siswa_id IN (
-                    SELECT sk.siswa_id FROM siswa_kelas sk
-                    WHERE sk.kelas_id IN (SELECT kelas_id FROM pembelajaran WHERE user_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?)
-                    AND sk.id_tahun_ajaran_induk = ?
-                )
-                GROUP BY nd.siswa_id
-                HAVING COUNT(DISTINCT nd.komponen_id) = ?
-            ) AS siswa_lengkap
-        `, [mapel.id_mata_pelajaran, semesterId, userId, mapel.id_mata_pelajaran, semesterId, indukId, totalKomponen]);
-                sudahLengkap = lengkapResult[0]?.total || 0;
-            }
+                JOIN komponen_penilaian kp ON nd.komponen_id = kp.id_komponen
+                WHERE nd.mapel_id IN (${mapelIds.map(() => '?').join(',')}) 
+                    AND nd.tahun_ajaran_id = ? 
+                    AND kp.nama_komponen = 'PTS' 
+                    AND nd.nilai IS NOT NULL
+                GROUP BY nd.mapel_id
+            `, [...mapelIds, semesterId]);
+            
+            ptsRows.forEach(r => progressMap.set(r.mapel_id, Number(r.sudah_dinilai)));
+        } else if (jenisPenilaianAktif === 'PAS') {
+            // Untuk PAS: hitung siswa yang sudah punya semua komponen
+            const [totalKomponenRows] = await db.execute(
+                'SELECT COUNT(*) AS total FROM komponen_penilaian'
+            );
+            const totalKomponen = totalKomponenRows[0]?.total || 0;
+            
+            const [pasRows] = await db.execute(`
+                SELECT nd.mapel_id, COUNT(DISTINCT nd.siswa_id) AS sudah_dinilai
+                FROM (
+                    SELECT nd2.mapel_id, nd2.siswa_id, COUNT(DISTINCT nd2.komponen_id) AS jumlah
+                    FROM nilai_detail nd2
+                    WHERE nd2.mapel_id IN (${mapelIds.map(() => '?').join(',')})
+                        AND nd2.tahun_ajaran_id = ?
+                        AND nd2.nilai IS NOT NULL
+                    GROUP BY nd2.mapel_id, nd2.siswa_id
+                    HAVING COUNT(DISTINCT nd2.komponen_id) = ?
+                ) nd
+                GROUP BY nd.mapel_id
+            `, [...mapelIds, semesterId, totalKomponen]);
+            
+            pasRows.forEach(r => progressMap.set(r.mapel_id, Number(r.sudah_dinilai)));
+        }
 
-            totalPenilaianAda += sudahLengkap;
+        // 5. Konfigurasi — batch processing (2 query, bukan loop)
+        const placeholders = mapelIds.map(() => '?').join(',');
+        const jenisCek = jenisPenilaianAktif || 'PTS';
 
-            // Ambil data nilai rapor per siswa dengan detail komponen
-            const nilaiRaporList = [];
+        // 5a. Bobot per mapel
+        const bobotMap = new Map();
+        if (jenisCek !== 'PTS') {
+            const [bobotRows] = await db.execute(`
+                SELECT mapel_id, SUM(bobot) AS total_bobot
+                FROM konfigurasi_mapel_komponen
+                WHERE mapel_id IN (${placeholders}) AND tahun_ajaran_id = ? AND is_active = 1
+                GROUP BY mapel_id
+            `, [...mapelIds, semesterId]);
+            
+            bobotRows.forEach(b => bobotMap.set(b.mapel_id, parseFloat(b.total_bobot) || 0));
+        }
 
-            if (jenisPenilaianAktif) {
-                const [raporRows] = await db.execute(`
-            SELECT 
-                s.id_siswa, s.nama_lengkap, s.nis,
-                k.id_kelas, k.nama_kelas,
-                nr.nilai_rapor, nr.deskripsi,
-                (SELECT COUNT(DISTINCT nd2.komponen_id) 
-                    FROM nilai_detail nd2 
-                    WHERE nd2.siswa_id = s.id_siswa AND nd2.mapel_id = ? AND nd2.tahun_ajaran_id = ? AND nd2.nilai IS NOT NULL) as jumlah_komponen_terisi
-            FROM siswa s
-            JOIN siswa_kelas sk ON s.id_siswa = sk.siswa_id
-            JOIN kelas k ON sk.kelas_id = k.id_kelas
-            LEFT JOIN nilai_rapor nr ON s.id_siswa = nr.siswa_id 
-                AND nr.mapel_id = ? AND nr.tahun_ajaran_id = ? AND nr.semester = ? AND nr.jenis_penilaian = ?
-            WHERE sk.kelas_id IN (SELECT kelas_id FROM pembelajaran WHERE user_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?)
-            AND sk.id_tahun_ajaran_induk = ?
-            ORDER BY k.nama_kelas, s.nama_lengkap
-        `, [
-                    mapel.id_mata_pelajaran, semesterId,
-                    mapel.id_mata_pelajaran, semesterId, ta.semester, jenisPenilaianAktif,
-                    userId, mapel.id_mata_pelajaran, semesterId, indukId
-                ]);
+        // 5b. Kategori per mapel
+        const kategoriMap = new Map();
+        const [kategoriRows] = await db.execute(`
+            SELECT mapel_id, min_nilai, max_nilai
+            FROM konfigurasi_nilai_rapor
+            WHERE mapel_id IN (${placeholders}) AND tahun_ajaran_id = ? AND jenis_penilaian = ?
+            ORDER BY mapel_id, min_nilai
+        `, [...mapelIds, semesterId, jenisCek]);
+        
+        kategoriRows.forEach(k => {
+            if (!kategoriMap.has(k.mapel_id)) kategoriMap.set(k.mapel_id, []);
+            kategoriMap.get(k.mapel_id).push(k);
+        });
 
-                for (const row of raporRows) {
-                    const [komponenDetailRows] = await db.execute(`
-            SELECT kp.nama_komponen, nd.nilai,
-                CASE WHEN nd.nilai IS NOT NULL THEN 'sudah' ELSE 'belum' END as status
-            FROM komponen_penilaian kp
-            LEFT JOIN nilai_detail nd ON kp.id_komponen = nd.komponen_id 
-                AND nd.siswa_id = ? AND nd.mapel_id = ? AND nd.tahun_ajaran_id = ?
-            ORDER BY kp.urutan
-            `, [row.id_siswa, mapel.id_mata_pelajaran, semesterId]);
+        // 6. Build response + cek konfigurasi
+        const mataPelajaranList = [];
+        const konfigurasiSummary = [];
 
-                    nilaiRaporList.push({
-                        id_siswa: row.id_siswa,
-                        nama: row.nama_lengkap,
-                        nis: row.nis,
-                        kelas_id: row.id_kelas,
-                        nama_kelas: row.nama_kelas,
-                        nilai_rapor: row.nilai_rapor,
-                        deskripsi: row.deskripsi,
-                        jumlah_komponen_terisi: row.jumlah_komponen_terisi || 0,
-                        total_komponen: totalKomponen,
-                        komponen_detail: komponenDetailRows.map(komp => ({
-                            nama_komponen: komp.nama_komponen,
-                            nilai: komp.nilai,
-                            status: komp.status
-                        })),
-                        status: jenisPenilaianAktif === 'PTS'
-                            ? (row.jumlah_komponen_terisi > 0 ? 'Sudah Input PTS' : 'Belum Input PTS')
-                            : (row.jumlah_komponen_terisi === totalKomponen ? 'Lengkap' : `${row.jumlah_komponen_terisi}/${totalKomponen} komponen`)
+        for (const mapel of mapelRows) {
+            const sudahDinilai = progressMap.get(mapel.id_mata_pelajaran) || 0;
+            const belumDinilai = Number(mapel.total_siswa) - sudahDinilai;
+
+            // Cek bobot (hanya PAS)
+            let bobotLengkap = true;
+            if (jenisCek !== 'PTS') {
+                const totalBobot = bobotMap.get(mapel.id_mata_pelajaran);
+                if (totalBobot === undefined || Math.abs(totalBobot - 100) >= 0.01) {
+                    bobotLengkap = false;
+                    konfigurasiSummary.push({
+                        type: 'missing',
+                        title: `Bobot ${mapel.nama_mapel}`,
+                        message: `Total bobot ${mapel.nama_mapel} belum lengkap (${totalBobot ?? 0}%). Atur agar total = 100%.`,
+                        id_mapel: mapel.id_mata_pelajaran,
                     });
                 }
             }
 
-            // Cek konfigurasi akademik dengan validasi range gap
-            const [kategoriRows] = await db.execute(
-                `SELECT min_nilai, max_nilai, deskripsi FROM konfigurasi_nilai_rapor 
-            WHERE mapel_id = ? AND tahun_ajaran_id = ? AND jenis_penilaian = ?
-            ORDER BY min_nilai ASC`,
-                [mapel.id_mata_pelajaran, semesterId, jenisPenilaianAktif || 'PTS']
-            );
-
-            let kategoriTerconfig = false;
-            if (kategoriRows.length === 0) {
-                konfigurasiDetail.akademik.lengkap = false;
-                konfigurasiDetail.akademik.missing.push(mapel.nama_mapel);
-                konfigurasiLengkap = false;
+            // Cek kategori
+            let kategoriLengkap = true;
+            const kategoriForMapel = kategoriMap.get(mapel.id_mata_pelajaran) || [];
+            
+            if (kategoriForMapel.length === 0) {
+                kategoriLengkap = false;
+                konfigurasiSummary.push({
+                    type: 'missing',
+                    title: `Kategori ${mapel.nama_mapel}`,
+                    message: `Kategori nilai ${mapel.nama_mapel} belum dikonfigurasi.`,
+                    id_mapel: mapel.id_mata_pelajaran,
+                });
             } else {
-                kategoriTerconfig = true;
-                const gaps = checkRangeGaps(kategoriRows, 0, 100, 'min_nilai', 'max_nilai');
-                if (gaps.length > 0) {
-                    konfigurasiDetail.akademik.lengkap = false;
-                    konfigurasiDetail.akademik.gaps.push({ mapel: mapel.nama_mapel, gaps });
-                    konfigurasiLengkap = false;
+                // Cek gap range 0-100
+                const sorted = [...kategoriForMapel].sort((a, b) => parseFloat(a.min_nilai) - parseFloat(b.min_nilai));
+                const celah = [];
+                const firstMin = parseFloat(sorted[0].min_nilai);
+                if (firstMin > 0) celah.push(`0-${Math.floor(firstMin - 1)}`);
+                for (let i = 0; i < sorted.length - 1; i++) {
+                    const curMax = parseFloat(sorted[i].max_nilai);
+                    const nextMin = parseFloat(sorted[i + 1].min_nilai);
+                    if (nextMin > curMax + 1) celah.push(`${Math.floor(curMax + 1)}-${Math.floor(nextMin - 1)}`);
                 }
-            }
+                const lastMax = parseFloat(sorted[sorted.length - 1].max_nilai);
+                if (lastMax < 100) celah.push(`${Math.floor(lastMax + 1)}-100`);
 
-            // Cek konfigurasi bobot (hanya untuk PAS)
-            let bobotTerconfig = jenisPenilaianAktif === 'PTS' ? true : false;
-            if (jenisPenilaianAktif !== 'PTS') {
-                const [bobotResult] = await db.execute(
-                    'SELECT COUNT(*) AS total FROM konfigurasi_mapel_komponen WHERE mapel_id = ? AND is_active = 1 AND bobot > 0',
-                    [mapel.id_mata_pelajaran]
-                );
-                bobotTerconfig = (bobotResult[0]?.total || 0) > 0;
-
-                if (!bobotTerconfig) {
-                    konfigurasiDetail.bobot.lengkap = false;
-                    konfigurasiDetail.bobot.missing.push(mapel.nama_mapel);
-                    konfigurasiLengkap = false;
+                if (celah.length > 0) {
+                    kategoriLengkap = false;
+                    konfigurasiSummary.push({
+                        type: 'gap',
+                        title: `Kategori ${mapel.nama_mapel}`,
+                        message: `Range kategori belum lengkap: ${celah.join(', ')}. Lengkapi agar mencakup 0-100.`,
+                        id_mapel: mapel.id_mata_pelajaran,
+                    });
                 }
             }
 
             mataPelajaranList.push({
                 id: mapel.id_mata_pelajaran,
                 nama: mapel.nama_mapel,
-                total_kelas: mapel.total_kelas_per_mapel,
-                total_siswa: totalSiswaMapel,
-                sudah_dinilai: sudahLengkap,
-                belum_dinilai: totalSiswaMapel - sudahLengkap,
-                nilai_rapor_list: nilaiRaporList,
+                total_kelas: Number(mapel.total_kelas),
+                total_siswa: Number(mapel.total_siswa),
+                sudah_dinilai: sudahDinilai,
+                belum_dinilai: belumDinilai,
+                persentase: Number(mapel.total_siswa) > 0 ? Math.round((sudahDinilai / Number(mapel.total_siswa)) * 100) : 0,
                 konfigurasi: {
-                    bobot: bobotTerconfig,
-                    kategori: kategoriTerconfig,
-                    lengkap: bobotTerconfig && kategoriTerconfig
+                    bobot: bobotLengkap,
+                    kategori: kategoriLengkap,
+                    lengkap: bobotLengkap && kategoriLengkap
                 }
             });
         }
 
-        // Generate summary
-        if (!konfigurasiDetail.akademik.lengkap) {
-            if (konfigurasiDetail.akademik.missing.length > 0) {
-                konfigurasiDetail.summary.push({
-                    type: 'missing',
-                    title: 'Kategori Akademik',
-                    message: `Mapel ${konfigurasiDetail.akademik.missing.join(', ')} belum diatur kategorinya`
-                });
-            }
-            if (konfigurasiDetail.akademik.gaps.length > 0) {
-                konfigurasiDetail.akademik.gaps.forEach(gap => {
-                    konfigurasiDetail.summary.push({
-                        type: 'gap',
-                        title: 'Kategori Akademik',
-                        message: `Mapel ${gap.mapel} ada gap di rentang ${gap.gaps.join(', ')}`
-                    });
-                });
-            }
-        }
+        // 7. Hitung overall progress
+        const totalSudahDinilai = mataPelajaranList.reduce((sum, m) => sum + m.sudah_dinilai, 0);
+        const overallProgress = totalSiswa > 0 ? Math.round((totalSudahDinilai / totalSiswa) * 100) : 0;
 
-        if (!konfigurasiDetail.bobot.lengkap) {
-            if (konfigurasiDetail.bobot.missing.length > 0) {
-                konfigurasiDetail.summary.push({
-                    type: 'missing',
-                    title: 'Bobot Penilaian',
-                    message: `Mapel ${konfigurasiDetail.bobot.missing.join(', ')} belum diatur bobotnya`
-                });
-            }
-        }
-
-        // Hitung overall progress
-        const overallProgress = totalPenilaianDibutuhkan > 0
-            ? Math.round((totalPenilaianAda / totalPenilaianDibutuhkan) * 100)
-            : 0;
-
-        // Format jadwal
+        // 8. Format jadwal
         const jadwal = {
             pts: ta.tanggal_pembagian_pts
                 ? new Date(ta.tanggal_pembagian_pts).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -334,8 +226,8 @@ exports.getDashboardData = async (req, res) => {
                 : null
         };
 
-        // Return response
-        res.json({
+        // 9. Response — hanya field yang dipakai dashboard
+        return res.json({
             success: true,
             data: {
                 tahun_ajaran: ta.tahun_ajaran,
@@ -344,20 +236,36 @@ exports.getDashboardData = async (req, res) => {
                 status_pas: ta.status_pas || 'nonaktif',
                 jenis_penilaian_aktif: jenisPenilaianAktif,
                 jadwal,
-                total_kelas: totalKelasUnik,
-                total_siswa: totalSiswaUnik,
-                total_mapel: mapelDasar.length,
-                total_penilaian_dibutuhkan: totalPenilaianDibutuhkan,
-                total_penilaian_ada: totalPenilaianAda,
+                total_kelas: totalKelas,
+                total_siswa: totalSiswa,
+                total_mapel: mapelRows.length,
+                total_penilaian_dibutuhkan: totalSiswa,
+                total_penilaian_ada: totalSudahDinilai,
                 overall_progress: overallProgress,
                 mata_pelajaran_list: mataPelajaranList,
-                total_komponen: totalKomponen,
-                konfigurasi_lengkap: konfigurasiLengkap,
-                konfigurasi_detail: konfigurasiDetail
+                konfigurasi_lengkap: konfigurasiSummary.length === 0,
+                konfigurasi_detail: { summary: konfigurasiSummary }
             }
         });
     } catch (err) {
         console.error('Error getDashboardData:', err);
         res.status(500).json({ success: false, message: 'Gagal memuat data dashboard' });
+    }
+};
+
+// GET /tahun-ajaran/aktif — info singkat untuk header global
+exports.getTahunAjaranAktif = async (req, res) => {
+    try {
+        const [taRows] = await db.execute(`
+            SELECT id_tahun_ajaran, id_tahun_ajaran_induk, tahun_ajaran, semester, status_pts, status_pas
+            FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1
+        `);
+        if (taRows.length === 0) {
+            return res.status(404).json({ success: false, message: 'Tidak ada tahun ajaran aktif' });
+        }
+        return res.json({ success: true, data: taRows[0] });
+    } catch (err) {
+        console.error('Error getTahunAjaranAktif:', err);
+        return res.status(500).json({ success: false, message: 'Gagal mengambil tahun ajaran' });
     }
 };

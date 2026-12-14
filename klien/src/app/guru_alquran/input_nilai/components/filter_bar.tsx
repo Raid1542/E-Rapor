@@ -50,7 +50,6 @@ export const FilterBar = ({
                             value={selectedMapel ?? ""}
                             onChange={(e) => {
                                 const num = safeToNumber(e.target.value);
-                                console.log("🔵 Mapel onChange - raw:", e.target.value, "| converted:", num);
                                 setSelectedMapel(num);
                                 setSelectedKelompok(null);
                                 setSearchQuery("");
@@ -75,7 +74,6 @@ export const FilterBar = ({
                                 value={selectedKelompok ?? ""}
                                 onChange={(e) => {
                                     const num = safeToNumber(e.target.value);
-                                    console.log("🟢 Kelompok onChange - raw:", e.target.value, "| converted:", num);
                                     setSelectedKelompok(num);
                                     setSearchQuery("");
                                 }}

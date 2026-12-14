@@ -53,7 +53,7 @@ exports.editProfil = async (req, res) => {
         const { nama_lengkap, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir } = req.body;
 
         if (!nama_lengkap) {
-            return res.status(400).json({ success: false, message: 'Nama wajib diisi' });
+            return res.status(400).json({ success: false, message: 'Nama lengkap wajib diisi' });
         }
 
         const userId = req.user.id;
@@ -64,11 +64,21 @@ exports.editProfil = async (req, res) => {
             [nama_lengkap, userId]
         );
 
-        // Update tabel guru
-        await db.execute(
-            'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
-            [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
-        );
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
+
+        if (cekGuru.length > 0) {
+            // Sudah ada → UPDATE
+            await db.execute(
+                'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
+                [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
+            );
+        } else {
+            // Belum ada → INSERT
+            await db.execute(
+                'INSERT INTO guru (user_id, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [userId, niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null]
+            );
+        }
 
         // Ambil data terbaru
         const [userRows] = await db.execute('SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?', [userId]);
@@ -142,7 +152,13 @@ exports.uploadFotoProfil = async (req, res) => {
         const userId = req.user.id;
         const fotoPath = `/uploads/${req.file.filename}`;
 
-        await db.execute('UPDATE guru SET foto_path = ? WHERE user_id = ?', [fotoPath, userId]);
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
+
+        if (cekGuru.length > 0) {
+            await db.execute('UPDATE guru SET foto_path = ? WHERE user_id = ?', [fotoPath, userId]);
+        } else {
+            await db.execute('INSERT INTO guru (user_id, foto_path) VALUES (?, ?)', [userId, fotoPath]);
+        }
 
         res.json({ success: true, message: 'Foto profil berhasil diupload', fotoPath });
     } catch (err) {

@@ -95,7 +95,7 @@ const processRow = async ({
         if (isNaN(nilai)) return { skipped: true, error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": bukan angka valid.` };
         if (nilai < 0 || nilai > 100) return { skipped: true, error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": Nilai ${nilai} di luar rentang 0-100.` };
 
-        const nilaiBulat = Math.round(nilai);
+        const nilaiBulat = Math.floor(nilai);
         const [checkExisting] = await connection.execute(
             `SELECT 1 FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND komponen_id = ? AND tahun_ajaran_id = ?`,
             [siswaId, mapelIdNum, k.id_komponen, semesterId],

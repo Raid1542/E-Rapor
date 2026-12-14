@@ -56,7 +56,8 @@ exports.getDaftarMapel = async (req, res) => {
         if (!taAktif) return res.status(404).json({ success: false, message: 'Tahun ajaran aktif tidak ditemukan.' });
 
         const [rows] = await db.execute(Q.DAFTAR_MAPEL_GURU, [userId, taAktif.id_tahun_ajaran]);
-        res.json({ success: true, data: rows });
+
+        res.json({ success: true, data: rows, total: rows.length });
     } catch (err) {
         console.error('Error getDaftarMapel:', err);
         res.status(500).json({ success: false, message: 'Gagal mengambil daftar mata pelajaran' });

@@ -124,8 +124,10 @@ interface EditModalProps {
     editingNilai: Record<number, number | null>;
     editingErrors: Record<number, string>;
     saving: boolean;
-    onClose: () => void; onNilaiChange: (id: number, v: string) => void;
-    onNilaiBlur: (id: number) => void; onConfirmSave: () => void;
+    onClose: () => void;
+    onNilaiChange: (id: number, v: string) => void;
+    onNilaiBlur: (id: number) => void;
+    onConfirmSave: () => void;
 }
 
 export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaianAktif, editingNilai, editingErrors, saving, onClose, onNilaiChange, onNilaiBlur, onConfirmSave }: EditModalProps) => {
@@ -193,7 +195,8 @@ export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaian
                     </div>
                 </div>
 
-                <div className="flex justify-end border-t border-gray-100 bg-gray-50 px-4 py-4 sm:px-6">
+                <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-4 py-4 sm:px-6">
+                    <button onClick={onClose} disabled={saving} className="rounded-xl border-2 border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-all duration-200 hover:bg-gray-50 active:scale-95 disabled:opacity-50">Tutup</button>
                     <button onClick={onConfirmSave} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
                         {saving ? (<><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Menyimpan...</>) : (<><Save size={16} />Simpan Nilai</>)}
                     </button>

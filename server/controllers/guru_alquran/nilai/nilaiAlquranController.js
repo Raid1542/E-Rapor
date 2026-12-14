@@ -277,7 +277,7 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
     }
 };
 
-// PUT /nilai-komponen/:mapelId/:siswaId
+// PUT /nilai-komponen/:mapelId/:siswaId — simpan nilai + hitung rapor (transactional)
 exports.simpanNilaiKomponenBanyak = async (req, res) => {
     try {
         const { mapelId, siswaId } = req.params;
@@ -289,32 +289,15 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
         const jenis = req.penilaianContext?.jenis || "PTS";
 
         if (!nilai || typeof nilai !== "object")
-            return res
-                .status(400)
-                .json({ success: false, message: "Data nilai tidak valid" });
+            return res.status(400).json({ success: false, message: "Data nilai tidak valid" });
 
-        const hasAccess = await cekAksesKelompok(
-            userId,
-            kelompokId,
-            tahunAjaranIndukId,
-        );
-        if (!hasAccess)
-            return res
-                .status(403)
-                .json({ success: false, message: "Akses ditolak." });
+        const hasAccess = await cekAksesKelompok(userId, kelompokId, tahunAjaranIndukId);
+        if (!hasAccess) return res.status(403).json({ success: false, message: "Akses ditolak." });
 
         const mapelInfo = await model.cekMapelAlquran(mapelId);
-        if (!mapelInfo)
-            return res
-                .status(400)
-                .json({ success: false, message: "Mapel bukan Al-Qur'an." });
+        if (!mapelInfo) return res.status(400).json({ success: false, message: "Mapel bukan Al-Qur'an." });
 
-        const statusCheck = await model.cekStatusKonfigurasi(
-            kelompokId,
-            mapelId,
-            semesterId,
-            jenis,
-        );
+        const statusCheck = await model.cekStatusKonfigurasi(kelompokId, mapelId, semesterId, jenis);
         if (!statusCheck.configured) {
             return res.status(400).json({
                 success: false,
@@ -326,137 +309,104 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
         const komponenList = await model.getKomponenPenilaian();
         const validIds = new Set(komponenList.map((k) => k.id_komponen));
 
+        // Filter nilai sesuai periode aktif
         const filteredNilai = {};
         if (jenis === "PTS") {
-            const ptsKomponen = komponenList.find((k) =>
-                /^PTS$/i.test(k.nama_komponen),
-            );
+            const ptsKomponen = komponenList.find((k) => /^PTS$/i.test(k.nama_komponen));
             if (ptsKomponen && nilai[ptsKomponen.id_komponen] !== undefined)
-                filteredNilai[ptsKomponen.id_komponen] =
-                    nilai[ptsKomponen.id_komponen];
+                filteredNilai[ptsKomponen.id_komponen] = nilai[ptsKomponen.id_komponen];
         } else if (jenis === "PAS") {
             const uhKomponenIds = komponenList
                 .filter((k) => /^UH[\s\-_]*\d+$/i.test(k.nama_komponen))
                 .map((k) => k.id_komponen);
-            const pasKomponen = komponenList.find((k) =>
-                /^PAS$/i.test(k.nama_komponen),
-            );
+            const pasKomponen = komponenList.find((k) => /^PAS$/i.test(k.nama_komponen));
             for (const [idStr, val] of Object.entries(nilai)) {
                 const idNum = parseInt(idStr, 10);
-                if (
-                    uhKomponenIds.includes(idNum) ||
-                    (pasKomponen && idNum === pasKomponen.id_komponen)
-                )
+                if (uhKomponenIds.includes(idNum) || (pasKomponen && idNum === pasKomponen.id_komponen))
                     filteredNilai[idStr] = val;
             }
         }
 
-        for (const [kIdStr, val] of Object.entries(filteredNilai)) {
-            const kId = parseInt(kIdStr, 10);
-            if (!validIds.has(kId))
-                return res.status(400).json({
-                    success: false,
-                    message: `Komponen ${kId} tidak valid.`,
-                });
-            if (val === null || val === undefined || val === "") {
-                await db.execute(
-                    `DELETE FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND tahun_ajaran_id = ? AND komponen_id = ?`,
-                    [siswaId, mapelId, semesterId, kId],
+        // 🔧 FIX: Bungkus dengan transaction
+        const connection = await db.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            for (const [kIdStr, val] of Object.entries(filteredNilai)) {
+                const kId = parseInt(kIdStr, 10);
+                if (!validIds.has(kId)) {
+                    await connection.rollback();
+                    return res.status(400).json({ success: false, message: `Komponen ${kId} tidak valid.` });
+                }
+                if (val === null || val === undefined || val === "") {
+                    await connection.execute(
+                        `DELETE FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND tahun_ajaran_id = ? AND komponen_id = ?`,
+                        [siswaId, mapelId, semesterId, kId]
+                    );
+                    continue;
+                }
+                const parsed = parseFloat(val);
+                if (isNaN(parsed)) {
+                    await connection.rollback();
+                    return res.status(400).json({ success: false, message: "Nilai harus angka." });
+                }
+                const numVal = Math.min(100, Math.max(0, Math.floor(parsed)));
+                await connection.execute(
+                    `INSERT INTO nilai_detail (siswa_id, mapel_id, komponen_id, nilai, tahun_ajaran_id, created_by_user_id)
+                     VALUES (?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), updated_at = NOW()`,
+                    [siswaId, mapelId, kId, numVal, semesterId, userId]
                 );
-                continue;
             }
-            const parsed = parseFloat(val);
-            if (isNaN(parsed))
-                return res
-                    .status(400)
-                    .json({ success: false, message: "Nilai harus angka." });
-            let numVal = Math.round(parsed);
-            if (numVal < 0) numVal = 0;
-            if (numVal > 100) numVal = 100;
-            await model.upsertNilaiDetail(
-                siswaId,
-                mapelId,
-                semesterId,
-                kId,
-                numVal,
-                userId,
+
+            // Hitung rapor dari DB (pakai connection)
+            const [detailRows] = await connection.execute(
+                `SELECT komponen_id, nilai FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?`,
+                [siswaId, mapelId, semesterId]
             );
-        }
+            const nilaiFromDB = {};
+            detailRows.forEach((r) => { if (r.nilai != null) nilaiFromDB[r.komponen_id] = parseFloat(r.nilai); });
 
-        const [detailRows] = await db.execute(
-            `SELECT komponen_id, nilai FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND tahun_ajaran_id = ?`,
-            [siswaId, mapelId, semesterId],
-        );
-        const nilaiFromDB = {};
-        detailRows.forEach((r) => {
-            if (r.nilai != null)
-                nilaiFromDB[r.komponen_id] = parseFloat(r.nilai);
-        });
+            let bobotRows = await model.getBobotLengkap(kelompokId, mapelId, semesterId, connection);
 
-        let bobotRows = await model.getBobotLengkap(
-            kelompokId,
-            mapelId,
-            semesterId,
-        );
-
-        if (jenis === "PTS" && bobotRows.length === 0) {
-            const ptsKomponen = komponenList.find((k) =>
-                /^PTS$/i.test(k.nama_komponen),
-            );
-            if (ptsKomponen) {
-                bobotRows = [
-                    {
+            // Fallback PTS = 100% jika DB kosong
+            if (jenis === "PTS" && bobotRows.length === 0) {
+                const ptsKomponen = komponenList.find((k) => /^PTS$/i.test(k.nama_komponen));
+                if (ptsKomponen) {
+                    bobotRows = [{
                         komponen_id: ptsKomponen.id_komponen,
                         jenis_penilaian: "PTS",
                         bobot: 100,
-                    },
-                ];
+                    }];
+                }
             }
+
+            const nilaiRapor = model.hitungRapor(nilaiFromDB, bobotRows, jenis);
+
+            let deskripsi = "";
+            if (nilaiRapor !== null) {
+                const katRows = await model.getKategoriUntukDeskripsi(kelompokId, mapelId, semesterId, jenis, connection);
+                deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
+                await model.upsertRaporAlquran(
+                    siswaId, mapelId, kelompokId, semesterId, semester, jenis, nilaiRapor, deskripsi, userId, connection
+                );
+            }
+
+            await connection.commit();
+
+            const response = { success: true, message: `Nilai ${jenis} berhasil disimpan` };
+            if (jenis === "PTS") { response.nilai_rapor_pts = nilaiRapor; response.deskripsi_pts = deskripsi; }
+            else if (jenis === "PAS") { response.nilai_rapor_pas = nilaiRapor; response.deskripsi_pas = deskripsi; }
+            return res.json(response);
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
         }
-
-        const nilaiRapor = model.hitungRapor(nilaiFromDB, bobotRows, jenis);
-
-        let deskripsi = "";
-        if (nilaiRapor !== null) {
-            const katRows = await model.getKategoriUntukDeskripsi(
-                kelompokId,
-                mapelId,
-                semesterId,
-                jenis,
-            );
-            deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
-        }
-
-        await model.upsertRaporAlquran(
-            siswaId,
-            mapelId,
-            kelompokId,
-            semesterId,
-            semester,
-            jenis,
-            nilaiRapor,
-            deskripsi,
-            userId,
-        );
-
-        const response = {
-            success: true,
-            message: `Nilai ${jenis} berhasil disimpan`,
-        };
-        if (jenis === "PTS") {
-            response.nilai_rapor_pts = nilaiRapor;
-            response.deskripsi_pts = deskripsi;
-        } else if (jenis === "PAS") {
-            response.nilai_rapor_pas = nilaiRapor;
-            response.deskripsi_pas = deskripsi;
-        }
-
-        return res.json(response);
     } catch (err) {
         console.error("Error simpanNilaiKomponenBanyak:", err);
-        return res
-            .status(500)
-            .json({ success: false, message: "Gagal menyimpan nilai" });
+        return res.status(500).json({ success: false, message: "Gagal menyimpan nilai" });
     }
 };
 
