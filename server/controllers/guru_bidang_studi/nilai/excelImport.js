@@ -134,15 +134,23 @@ const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum,
     });
 
     for (const siswaId of processedSiswaIds) {
-        const nilaiSiswa = nilaiBySiswa[siswaId] || {};
-        const nilaiRapor = model.hitungRapor(nilaiSiswa, bobotMap, komponenRows, jenis);
-        if (nilaiRapor === null) continue;
-
-        const deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
-        await model.upsertRapor(connection, {
-            siswaId, mapelId: mapelIdNum, kelasId: kelasIdNum, semesterId, semester, jenis, nilaiRapor, deskripsi, userId,
-        });
-    }
+    const nilaiSiswa = nilaiBySiswa[siswaId] || {};
+    const nilaiRapor = model.hitungRapor(nilaiSiswa, bobotMap, komponenRows, jenis);
+    
+    const deskripsi = nilaiRapor !== null ? model.cariDeskripsi(nilaiRapor, katRows) : '';
+    
+    await model.upsertRapor(connection, {
+        siswaId,
+        mapelId: mapelIdNum,
+        kelasId: kelasIdNum,
+        semesterId,
+        semester,
+        jenis,
+        nilaiRapor,  
+        deskripsi,   
+        userId,
+    });
+}
 };
 
 // ====== MAIN ======

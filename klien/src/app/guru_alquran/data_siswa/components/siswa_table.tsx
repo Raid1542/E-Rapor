@@ -40,8 +40,7 @@ const DetailModal = ({ isOpen, closing, siswa, onClose }: DetailModalProps) => {
                     <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white transition-colors hover:bg-white/30"><X size={16} /></button>
                 </div>
 
-                <div className="max-h-[calc(90vh-140px)] space-y-6 overflow-y-auto p-4 sm:p-6 anim-fade-up" style={{ animationDelay: "0.15s" }}>
-                    {/* Info Utama */}
+                <div className="max-h-[calc(90vh-140px)] space-y-6 overflow-y-auto p-4 sm:p-6">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
                             <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">NIS</p>
@@ -61,7 +60,6 @@ const DetailModal = ({ isOpen, closing, siswa, onClose }: DetailModalProps) => {
                         </div>
                     </div>
 
-                    {/* Tempat & Tanggal Lahir */}
                     <div>
                         <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Data Pribadi</p></div>
                         <div className="space-y-3">
@@ -133,8 +131,8 @@ export const SiswaTable = ({ dataLoading, currentSiswa, searchQuery, onDetail }:
                                 <tr key={siswa.id_siswa} className="transition-colors duration-150 hover:bg-orange-50/60">
                                     <td className="px-4 py-3 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
                                     <td className="px-4 py-3"><p className="truncate font-semibold text-gray-900" title={siswa.nama_lengkap}>{siswa.nama_lengkap}</p></td>
-                                    <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis || "-"}</td>
-                                    <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nisn || "-"}</td>
+                                    <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nis || "-"}</td>
+                                    <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nisn || "-"}</td>
                                     <td className="px-4 py-3 text-center text-xs font-semibold text-gray-700">{siswa.kelas_asal || "-"}</td>
                                     <td className="px-4 py-3 text-center"><GenderBadge jk={siswa.jenis_kelamin} /></td>
                                     <td className="px-4 py-3 text-center whitespace-nowrap">

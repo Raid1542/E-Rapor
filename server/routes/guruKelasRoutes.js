@@ -278,6 +278,7 @@ router.get('/progress-penilaian', guruKelasOnly, cekTahunAjaranAktif, cekGuruKel
 // ROUTE: PROFIL GURU
 // ==========================================================================
 
+router.get('/profil', guruKelasOnly, safeHandler(guruKelasControllers.getProfil));
 router.put('/profil', guruKelasOnly, safeHandler(guruKelasControllers.editProfil));
 router.put('/ganti-password', guruKelasOnly, safeHandler(guruKelasControllers.gantiPassword));
 router.put('/upload_foto', guruKelasOnly, uploadFoto.single('foto'), safeHandler(guruKelasControllers.uploadFotoProfil));
@@ -340,31 +341,37 @@ router.put('/nilai-rapor/:mapelId/:siswaId', guruKelasOnly, validateIdParam('map
 router.get('/nilai-ekspor/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.eksporNilaiExcel));
 
 // ==========================================================================
-// ROUTE: ATUR PENILAIAN
+// ROUTE: ATUR PENILAIAN (UPDATED - 18 Desember 2026)
 // ==========================================================================
 
+// --- Data Pendukung ---
 router.get('/atur-penilaian/aspek-kokurikuler', guruKelasOnly, safeHandler(guruKelasControllers.getAspekKokurikuler));
 router.post('/atur-penilaian/aspek-kokurikuler', guruKelasOnly, safeHandler(guruKelasControllers.createAspekKokurikuler));
 router.get('/atur-penilaian/komponen', guruKelasOnly, safeHandler(guruKelasControllers.getKomponenPenilaian));
+router.get('/atur-penilaian/mapel-wajib', guruKelasOnly, cekTahunAjaranAktif, safeHandler(guruKelasControllers.getMapelWajib)); 
 
-router.get('/atur-penilaian/kategori-akademik', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getKategoriNilaiAkademik));
-router.post('/atur-penilaian/kategori-akademik', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.createKategoriNilaiAkademik));
-router.put('/atur-penilaian/kategori-akademik/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateKategoriNilaiAkademik));
-router.delete('/atur-penilaian/kategori-akademik/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.deleteKategoriNilaiAkademik));
+// --- Kategori Akademik ---
+router.get('/atur-penilaian/kategori-akademik', guruKelasOnly, safeHandler(guruKelasControllers.getKategoriAkademik));
+router.post('/atur-penilaian/kategori-akademik', guruKelasOnly, safeHandler(guruKelasControllers.createKategoriAkademik));
+router.put('/atur-penilaian/kategori-akademik/:id', guruKelasOnly, validateIdParam('id'), safeHandler(guruKelasControllers.updateKategoriAkademik));
+router.delete('/atur-penilaian/kategori-akademik/:id', guruKelasOnly, validateIdParam('id'), safeHandler(guruKelasControllers.deleteKategoriAkademik));
+router.post('/atur-penilaian/kategori-akademik/batch', guruKelasOnly, safeHandler(guruKelasControllers.saveBatchKategoriAkademik));
 
-router.get('/atur-penilaian/kategori-kokurikuler', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getKategoriNilaiKokurikuler));
-router.post('/atur-penilaian/kategori-kokurikuler', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.createKategoriNilaiKokurikuler));
-router.put('/atur-penilaian/kategori-kokurikuler/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateKategoriNilaiKokurikuler));
-router.delete('/atur-penilaian/kategori-kokurikuler/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.deleteKategoriNilaiKokurikuler));
-router.post('/atur-penilaian/kategori-kokurikuler-batch', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.saveBatchKategoriKokurikuler));
+// --- Kategori Kokurikuler ---
+router.get('/atur-penilaian/kategori-kokurikuler', guruKelasOnly, safeHandler(guruKelasControllers.getKategoriKokurikuler));
+router.post('/atur-penilaian/kategori-kokurikuler', guruKelasOnly, safeHandler(guruKelasControllers.createKategoriKokurikuler));
+router.put('/atur-penilaian/kategori-kokurikuler/:id', guruKelasOnly, validateIdParam('id'), safeHandler(guruKelasControllers.updateKategoriKokurikuler));
+router.delete('/atur-penilaian/kategori-kokurikuler/:id', guruKelasOnly, validateIdParam('id'), safeHandler(guruKelasControllers.deleteKategoriKokurikuler));
+router.post('/atur-penilaian/kategori-kokurikuler/batch', guruKelasOnly, safeHandler(guruKelasControllers.saveBatchKategoriKokurikuler));
 
-router.get('/atur-penilaian/bobot-akademik/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getBobotAkademikByMapel));
-router.put('/atur-penilaian/bobot-akademik/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateBobotAkademikByMapel));
-router.get('/atur-penilaian/deskripsi-rata-rata', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getKategoriDeskripsiRataRata));
-router.post('/atur-penilaian/deskripsi-rata-rata', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.createKategoriDeskripsiRataRata));
-router.put('/atur-penilaian/deskripsi-rata-rata/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateKategoriDeskripsiRataRata));
-router.delete('/atur-penilaian/deskripsi-rata-rata/:id', guruKelasOnly, validateIdParam('id'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.deleteKategoriDeskripsiRataRata));
-router.post('/atur-penilaian/deskripsi-rata-rata-batch', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.saveBatchKategoriDeskripsiRataRata));
+// --- Bobot Akademik ---
+router.get('/atur-penilaian/bobot/:mapelId', guruKelasOnly, validateIdParam('mapelId'), safeHandler(guruKelasControllers.getBobotAkademik));
+router.put('/atur-penilaian/bobot/:mapelId', guruKelasOnly, validateIdParam('mapelId'), safeHandler(guruKelasControllers.updateBobotAkademik));
+
+// --- Deskripsi Rapor PTS (HANYA 3 ENDPOINT) ---
+router.get('/atur-penilaian/deskripsi-rata-rata', guruKelasOnly, safeHandler(guruKelasControllers.getDeskripsiRataRata));
+router.post('/atur-penilaian/deskripsi-rata-rata/batch', guruKelasOnly, safeHandler(guruKelasControllers.saveBatchDeskripsiRataRata));
+router.delete('/atur-penilaian/deskripsi-rata-rata/:id', guruKelasOnly, validateIdParam('id'), safeHandler(guruKelasControllers.deleteDeskripsiRataRata)); 
 
 // ==========================================================================
 // ROUTE: REKAPAN NILAI & TAHUN AJARAN

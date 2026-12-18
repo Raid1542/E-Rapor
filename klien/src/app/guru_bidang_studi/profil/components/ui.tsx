@@ -72,6 +72,24 @@ export const validateProfil = (d: { nama_lengkap: string; niy: string; nuptk: st
     return errors;
 };
 
+// Helper: format role dari database jadi label yang enak dibaca
+export const formatRole = (role: string | null | undefined): string => {
+    if (!role) return "Guru";
+    
+    // Mapping untuk role khusus
+    const roleMap: Record<string, string> = {
+        admin: "Admin",
+        guru_kelas: "Guru Kelas",
+        guru_bidang_studi: "Guru Bidang Studi",
+        guru_alquran: "Guru Al-Qur'an",
+    };
+    
+    return roleMap[role] || role
+        .split("_")
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+};
+
 export const validatePassword = (oldPw: string, newPw: string, confirmPw: string): string | null => {
     if (!oldPw.trim()) return "Password lama wajib diisi";
     if (!newPw.trim()) return "Password baru wajib diisi";

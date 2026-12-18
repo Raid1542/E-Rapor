@@ -1,4 +1,4 @@
-/*
+/**
  * Nama File: guruBidangStudiRoutes.js
  * Fungsi: Route API guru bidang studi (profil, dashboard, atur penilaian, input nilai, import nilai).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
@@ -20,19 +20,24 @@ const controller = require('../controllers/guru_bidang_studi');
 
 const router = express.Router();
 
-// Konstanta upload
+// ==========================================================================
+// KONSTANTA
+// ==========================================================================
+
 const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads');
 const LIMIT_FOTO = 5 * 1024 * 1024;
 const LIMIT_EXCEL = 10 * 1024 * 1024;
 const EXT_FOTO = ['.png', '.jpg', '.jpeg', '.webp'];
 const EXT_EXCEL = ['.xlsx', '.xls'];
 
-// Buat folder upload jika belum ada
+// ==========================================================================
+// KONFIGURASI MULTER
+// ==========================================================================
+
 if (!fs.existsSync(UPLOAD_DIR)) {
     fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-// Konfigurasi multer untuk foto profil
 const fotoProfilStorage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, UPLOAD_DIR),
     filename: (req, file, cb) => {
@@ -42,7 +47,7 @@ const fotoProfilStorage = multer.diskStorage({
         }
         const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
         cb(null, `profil_${uniqueSuffix}${ext}`);
-    }
+    },
 });
 
 const uploadFoto = multer({
@@ -54,10 +59,9 @@ const uploadFoto = multer({
             return cb(new Error('Hanya file .png, .jpg, .jpeg, .webp yang diizinkan'), false);
         }
         cb(null, true);
-    }
+    },
 });
 
-// Konfigurasi multer untuk import Excel
 const uploadExcelNilai = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: LIMIT_EXCEL },
@@ -67,52 +71,88 @@ const uploadExcelNilai = multer({
             return cb(new Error('Hanya file .xlsx atau .xls yang diizinkan'), false);
         }
         cb(null, true);
-    }
+    },
 });
 
-// Middleware role
+// ==========================================================================
+// MIDDLEWARE LOKAL
+// ==========================================================================
+
+// Terapkan autentikasi untuk SELURUH route di file ini
+router.use(authenticate);
+
 const guruBidangStudiOnly = authorize(['guru_bidang_studi']);
 
-// ====== ROUTE: PROFIL GURU ======
+// Safe handler: cegah error 500 jika controller tidak ditemukan
+const safeHandler = (fn) => {
+    if (typeof fn !== 'function') {
+        return (req, res) => res.status(501).json({
+            success: false,
+            message: 'Endpoint belum tersedia (handler tidak ditemukan)',
+        });
+    }
+    return fn;
+};
 
-router.get('/profil', authenticate, guruBidangStudiOnly, controller.getProfil);
-router.put('/profil', authenticate, guruBidangStudiOnly, controller.editProfil);
-router.put('/ganti-password', authenticate, guruBidangStudiOnly, controller.gantiPassword);
-router.put('/upload_foto', authenticate, guruBidangStudiOnly, uploadFoto.single('foto'), controller.uploadFotoProfil);
+// Validasi ID parameter (harus angka positif)
+const validateIdParam = (paramName) => (req, res, next) => {
+    const id = parseInt(req.params[paramName], 10);
+    if (isNaN(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: `ID ${paramName} tidak valid` });
+    }
+    req.params[paramName] = id;
+    next();
+};
 
-// ====== ROUTE: DASHBOARD ======
+// ==========================================================================
+// ROUTE: PROFIL GURU
+// ==========================================================================
 
-router.get('/dashboard', authenticate, guruBidangStudiOnly, controller.getDashboardData);
+router.get('/profil', guruBidangStudiOnly, safeHandler(controller.getProfil));
+router.put('/profil', guruBidangStudiOnly, safeHandler(controller.editProfil));
+router.put('/ganti-password', guruBidangStudiOnly, safeHandler(controller.gantiPassword));
+router.put('/upload_foto', guruBidangStudiOnly, uploadFoto.single('foto'), safeHandler(controller.uploadFotoProfil));
 
-// ====== ROUTE: DATA PENDUKUNG ATUR PENILAIAN ======
+// ==========================================================================
+// ROUTE: DASHBOARD
+// ==========================================================================
 
-router.get('/atur-penilaian/mapel', authenticate, guruBidangStudiOnly, controller.getDaftarMapel);
-router.get('/atur-penilaian/kelas', authenticate, guruBidangStudiOnly, controller.getDaftarKelas);
-router.get('/atur-penilaian/komponen', authenticate, guruBidangStudiOnly, controller.getKomponenPenilaian);
-router.get('/atur-penilaian/kelas-by-mapel', authenticate, guruBidangStudiOnly, cekPenilaianStatus, controller.getKelasByMapel);
+router.get('/dashboard', guruBidangStudiOnly, safeHandler(controller.getDashboardData));
+router.get('/tahun-ajaran/aktif', guruBidangStudiOnly, safeHandler(controller.getTahunAjaranAktif));
 
-// ====== ROUTE: BOBOT PENILAIAN (GET/PUT PER MAPEL) ======
+// ==========================================================================
+// ROUTE: DATA PENDUKUNG ATUR PENILAIAN
+// ==========================================================================
 
-router.get('/atur-penilaian/bobot/:mapelId', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.getBobotPenilaian);
-router.put('/atur-penilaian/bobot/:mapelId', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.updateBobotPenilaian);
+router.get('/atur-penilaian/mapel', guruBidangStudiOnly, safeHandler(controller.getDaftarMapel));
+router.get('/atur-penilaian/kelas', guruBidangStudiOnly, safeHandler(controller.getDaftarKelas));
+router.get('/atur-penilaian/komponen', guruBidangStudiOnly, safeHandler(controller.getKomponenPenilaian));
+router.get('/atur-penilaian/kelas-by-mapel', guruBidangStudiOnly, cekPenilaianStatus, safeHandler(controller.getKelasByMapel));
 
-// ====== ROUTE: KATEGORI AKADEMIK (CRUD PER MAPEL) ======
+// ==========================================================================
+// ROUTE: BOBOT PENILAIAN (GET/PUT PER MAPEL)
+// ==========================================================================
 
-router.get('/atur-penilaian/kategori', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.getKategoriAkademik);
-router.post('/atur-penilaian/kategori', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.createKategoriAkademik);
-router.put('/atur-penilaian/kategori/:id', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.updateKategoriAkademik);
-router.delete('/atur-penilaian/kategori/:id', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.deleteKategoriAkademik);
+router.get('/atur-penilaian/bobot/:mapelId', guruBidangStudiOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.getBobotPenilaian));
+router.put('/atur-penilaian/bobot/:mapelId', guruBidangStudiOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.updateBobotPenilaian));
 
-// ====== ROUTE: INPUT NILAI & IMPORT EXCEL ======
+// ==========================================================================
+// ROUTE: KATEGORI AKADEMIK (CRUD PER MAPEL)
+// ==========================================================================
 
-router.get('/nilai/import-template', authenticate, guruBidangStudiOnly, cekPenilaianStatus, controller.downloadTemplateNilaiGBS);
-router.post('/nilai/import', authenticate, guruBidangStudiOnly, cekPenilaianStatus, uploadExcelNilai.single('file'), controller.importNilaiExcelGBS);
-router.get('/nilai/cek-status-kategori', authenticate, guruBidangStudiOnly, cekPenilaianStatus, controller.cekStatusKategoriAkademikGBS);
-router.get('/nilai/:mapelId/:kelasId', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelDanKelas, controller.getNilaiByMapelAndKelas);
-router.put('/nilai-komponen/:mapelId/:siswaId', authenticate, guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, controller.simpanNilaiKomponenBanyak);
+router.get('/atur-penilaian/kategori', guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.getKategoriAkademik));
+router.post('/atur-penilaian/kategori', guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.createKategoriAkademik));
+router.put('/atur-penilaian/kategori/:id', guruBidangStudiOnly, validateIdParam('id'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.updateKategoriAkademik));
+router.delete('/atur-penilaian/kategori/:id', guruBidangStudiOnly, validateIdParam('id'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.deleteKategoriAkademik));
 
-// ====== ROUTE: INFORMASI TAHUN AJARAN AKTIF ======
+// ==========================================================================
+// ROUTE: INPUT NILAI & IMPORT EXCEL
+// ==========================================================================
 
-router.get('/tahun-ajaran/aktif', authenticate, guruBidangStudiOnly, controller.getTahunAjaranAktif);
+router.get('/nilai/import-template', guruBidangStudiOnly, cekPenilaianStatus, safeHandler(controller.downloadTemplateNilaiGBS));
+router.post('/nilai/import', guruBidangStudiOnly, cekPenilaianStatus, uploadExcelNilai.single('file'), safeHandler(controller.importNilaiExcelGBS));
+router.get('/nilai/cek-status-kategori', guruBidangStudiOnly, cekPenilaianStatus, safeHandler(controller.cekStatusKategoriAkademikGBS));
+router.get('/nilai/:mapelId/:kelasId', guruBidangStudiOnly, validateIdParam('mapelId'), validateIdParam('kelasId'), cekPenilaianStatus, cekAksesMapelDanKelas, safeHandler(controller.getNilaiByMapelAndKelas));
+router.put('/nilai-komponen/:mapelId/:siswaId', guruBidangStudiOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.simpanNilaiKomponenBanyak));
 
 module.exports = router;

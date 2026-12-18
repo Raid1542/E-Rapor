@@ -1,8 +1,8 @@
 /**
  * Nama File: index.js
  * Fungsi: Export semua controller guru kelas.
+ * Update: 16 Desember 2026 - Integrasi folder atur_penilaian
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Juli 2026
  */
 
 module.exports = {
@@ -12,10 +12,18 @@ module.exports = {
     ...require('./absensiController'),
     ...require('./catatanWaliController'),
     ...require('./ekskulController'),
-    ...require('./kokurikulerController'),
-    ...require('./nilaiAkademikController'),
-    ...require('./aturPenilaianController'),
-    ...require('./batchPenilaianController'),
+    
+    // === FITUR INPUT NILAI (JANGAN DIHAPUS) ===
+    ...require('./kokurikulerController'),     
+    ...require('./nilaiAkademikController'),    
+    
+    // === FITUR ATUR PENILAIAN (FOLDER BARU) ===
+    ...require('./atur_penilaian/pendukungController'),
+    ...require('./atur_penilaian/akademikController'),
+    ...require('./atur_penilaian/kokurikulerController'),
+    ...require('./atur_penilaian/deskripsiRaporController'),
+    ...require('./atur_penilaian/bobotController'),
+
     ...require('./rekapanController'),
     ...require('./raporController'),
     ...require('./tahunAjaranController')

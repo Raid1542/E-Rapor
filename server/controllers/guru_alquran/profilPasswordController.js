@@ -1,23 +1,40 @@
-/*
+/**
  * Nama File: profilPasswordController.js
  * Fungsi: Controller profil guru Al-Qur'an (ambil, edit, password, foto).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 4 Desember 2026
+ * Update: 14 Desember 2026 — Role dari JWT (req.user.role), bukan query user_role
  */
 
 const db = require('../../config/db');
 const hashUtils = require('../../utils/hash');
 
-// Ambil data profil guru Al-Qur'an (user + guru)
+// Helper: build user object — pakai role dari JWT (req.user.role)
+const buildUserObject = (userRows, guruRows, jwtRole) => {
+    return {
+        id: userRows[0].id_user,
+        role: jwtRole || 'guru_alquran',
+        nama_lengkap: userRows[0].nama_lengkap,
+        email_sekolah: userRows[0].email_sekolah,
+        niy: guruRows[0]?.niy || null,
+        nuptk: guruRows[0]?.nuptk || null,
+        jenis_kelamin: guruRows[0]?.jenis_kelamin || null,
+        no_telepon: guruRows[0]?.no_telepon || null,
+        alamat: guruRows[0]?.alamat || null,
+        tempat_lahir: guruRows[0]?.tempat_lahir || null,
+        tanggal_lahir: guruRows[0]?.tanggal_lahir || null,
+        profileImage: guruRows[0]?.foto_path || null,
+    };
+};
+
+// GET /profil — Ambil data profil lengkap
 exports.getProfil = async (req, res) => {
     try {
         const userId = req.user.id;
-
         const [userRows] = await db.execute(
             'SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?',
             [userId]
         );
-
         const [guruRows] = await db.execute(
             'SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?',
             [userId]
@@ -27,21 +44,7 @@ exports.getProfil = async (req, res) => {
             return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
         }
 
-        const user = {
-            id: userRows[0].id_user,
-            role: 'guru alquran',
-            nama_lengkap: userRows[0].nama_lengkap,
-            email_sekolah: userRows[0].email_sekolah,
-            niy: guruRows[0]?.niy || null,
-            nuptk: guruRows[0]?.nuptk || null,
-            jenis_kelamin: guruRows[0]?.jenis_kelamin || null,
-            no_telepon: guruRows[0]?.no_telepon || null,
-            alamat: guruRows[0]?.alamat || null,
-            tempat_lahir: guruRows[0]?.tempat_lahir || null,
-            tanggal_lahir: guruRows[0]?.tanggal_lahir || null,
-            profileImage: guruRows[0]?.foto_path || null,
-        };
-
+        const user = buildUserObject(userRows, guruRows, req.user.role);
         res.json({ success: true, user });
     } catch (err) {
         console.error('Error getProfil guru_alquran:', err);
@@ -49,7 +52,7 @@ exports.getProfil = async (req, res) => {
     }
 };
 
-// Update profil guru Al-Qur'an (upsert ke tabel guru)
+// PUT /profil — Update data profil
 exports.editProfil = async (req, res) => {
     try {
         const { nama_lengkap, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir } = req.body;
@@ -63,42 +66,24 @@ exports.editProfil = async (req, res) => {
         // Email sekolah tidak bisa diubah oleh guru (hanya admin)
         await db.execute('UPDATE user SET nama_lengkap = ? WHERE id_user = ?', [nama_lengkap, userId]);
 
-        // Cek apakah user punya baris di tabel guru
         const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
 
         if (cekGuru.length > 0) {
-            // Sudah ada → UPDATE
             await db.execute(
                 'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
                 [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
             );
         } else {
-            // Belum ada → INSERT
             await db.execute(
                 'INSERT INTO guru (user_id, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [userId, niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null]
             );
         }
 
-        // Ambil data terbaru untuk response
         const [userRows] = await db.execute('SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?', [userId]);
         const [guruRows] = await db.execute('SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?', [userId]);
 
-        const user = {
-            id: userRows[0].id_user,
-            role: 'guru alquran',
-            nama_lengkap: userRows[0].nama_lengkap,
-            email_sekolah: userRows[0].email_sekolah,
-            niy: guruRows[0]?.niy || null,
-            nuptk: guruRows[0]?.nuptk || null,
-            jenis_kelamin: guruRows[0]?.jenis_kelamin || null,
-            no_telepon: guruRows[0]?.no_telepon || null,
-            alamat: guruRows[0]?.alamat || null,
-            tempat_lahir: guruRows[0]?.tempat_lahir || null,
-            tanggal_lahir: guruRows[0]?.tanggal_lahir || null,
-            profileImage: guruRows[0]?.foto_path || null,
-        };
-
+        const user = buildUserObject(userRows, guruRows, req.user.role);
         res.json({ success: true, message: 'Profil berhasil diperbarui', user });
     } catch (err) {
         console.error('Error editProfil guru_alquran:', err);
@@ -106,7 +91,7 @@ exports.editProfil = async (req, res) => {
     }
 };
 
-// Ganti password dengan verifikasi password lama
+// PUT /ganti-password — Ganti password dengan verifikasi password lama
 exports.gantiPassword = async (req, res) => {
     try {
         const { oldPassword, newPassword } = req.body;
@@ -142,7 +127,7 @@ exports.gantiPassword = async (req, res) => {
     }
 };
 
-// Upload foto profil guru Al-Qur'an
+// PUT /upload_foto — Upload foto profil
 exports.uploadFotoProfil = async (req, res) => {
     try {
         if (!req.file) {
@@ -152,7 +137,6 @@ exports.uploadFotoProfil = async (req, res) => {
         const userId = req.user.id;
         const fotoPath = `/uploads/${req.file.filename}`;
 
-        // Cek apakah user punya baris di tabel guru
         const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
 
         if (cekGuru.length > 0) {

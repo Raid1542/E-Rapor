@@ -1,6 +1,6 @@
 /**
  * Nama File: left_panel.tsx
- * Fungsi: Panel kiri login — foto + gradasi hangat, animasi masuk berurutan.
+ * Fungsi: Panel kiri login.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 14 Desember 2026
  */

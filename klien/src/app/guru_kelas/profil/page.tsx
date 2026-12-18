@@ -5,7 +5,7 @@
 // Tanggal: 15 September 2025
 
 import { Metadata } from 'next';
-import ProfilClient from './components/profil_client';
+import ProfilClient from './profil_client';
 
 export const metadata: Metadata = {
     title: 'Profil',

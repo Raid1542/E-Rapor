@@ -2,7 +2,7 @@
  * Nama File: kategori_tab.tsx
  * Fungsi: Tab Kategori — tabel & tombol edit (dumb component).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 18 Desember 2026
  */
 
 "use client";
@@ -23,9 +23,12 @@ interface KategoriTabProps {
 export const KategoriTab = ({ selectedKelas, selectedMapel, isReadOnly, kategoriList, kategoriLoading, coverageInfo, onEditAll }: KategoriTabProps) => {
     if (selectedMapel === null || selectedKelas === null) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-12 text-center">
-                <BookOpen size={48} className="mx-auto mb-3 text-gray-300" />
-                <p className="text-sm font-bold text-gray-500">{selectedMapel === null ? "Pilih Mata Pelajaran" : "Pilih Kelas"}</p>
+            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-16 text-center anim-scale-in">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
+                    <BookOpen size={32} className="text-orange-300" />
+                </div>
+                <p className="text-lg font-bold text-gray-500">{selectedMapel === null ? "Pilih Mata Pelajaran" : "Pilih Kelas"}</p>
+                <p className="mt-1 text-sm text-gray-400">{selectedMapel === null ? "Pilih mata pelajaran untuk melihat kategori." : "Pilih kelas untuk melihat kategori."}</p>
             </div>
         );
     }
@@ -66,51 +69,54 @@ export const KategoriTab = ({ selectedKelas, selectedMapel, isReadOnly, kategori
                 </button>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-gray-200">
+            {/* TABEL KATEGORI — Style Al-Qur'an (pakai <table>) */}
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up" style={{ minHeight: '300px' }}>
                 <div className="overflow-x-auto">
-                    <div className="flex" style={{ minWidth: "480px" }}>
-                        <div className="flex w-full bg-orange-600">
-                            <div className="w-[60px] flex-shrink-0 px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-white">No.</div>
-                            <div className="w-[120px] flex-shrink-0 px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-white">Range Nilai</div>
-                            <div className="flex-1 min-w-[300px] px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-white">Deskripsi</div>
-                        </div>
-                    </div>
-
-                    {kategoriLoading ? (
-                        <div className="flex" style={{ minWidth: "480px" }}>
-                            <div className="flex w-full">
-                                {Array.from({ length: 3 }).map((_, i) => (
-                                    <div key={i} className="flex w-full border-b border-gray-100">
-                                        <div className="w-[60px] flex-shrink-0 px-4 py-4">
-                                            <div className="skeleton-shimmer h-4 w-full" />
+                    <table className="w-full border-collapse text-sm">
+                        <thead>
+                            <tr className="bg-gradient-to-r from-orange-600 to-orange-500">
+                                <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white" style={{ width: '60px' }}>No.</th>
+                                <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white" style={{ width: '140px' }}>Range Nilai</th>
+                                <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">Deskripsi</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {kategoriLoading ? (
+                                <tr>
+                                    <td colSpan={3} className="text-center py-24">
+                                        <div className="flex flex-col items-center gap-2">
+                                            <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-200 border-t-orange-500" />
+                                            <p className="text-sm text-gray-500">Memuat kategori...</p>
                                         </div>
-                                        <div className="w-[120px] flex-shrink-0 px-4 py-4">
-                                            <div className="skeleton-shimmer h-4 w-full" />
+                                    </td>
+                                </tr>
+                            ) : kategoriList.length === 0 ? (
+                                <tr>
+                                    <td colSpan={3} className="text-center py-24">
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
+                                                <BookOpen size={32} className="text-orange-300" />
+                                            </div>
+                                            <p className="text-lg font-bold text-gray-500">Belum Ada Kategori</p>
+                                            <p className="text-sm text-gray-400">Klik "Edit Semua" untuk membuat kategori.</p>
                                         </div>
-                                        <div className="flex-1 min-w-[300px] px-4 py-4">
-                                            <div className="skeleton-shimmer h-4 w-full" />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    ) : kategoriList.length === 0 ? (
-                        <div className="py-12 text-center text-sm text-gray-400">Belum ada kategori — klik "Edit Semua" untuk membuat.</div>
-                    ) : (
-                        kategoriList.slice().sort((a, b) => b.max_nilai - a.max_nilai).map((k, index) => (
-                            <div key={k.id} className="flex" style={{ minWidth: "480px" }}>
-                                <div className="flex w-full border-b border-gray-100 bg-white transition-colors hover:bg-orange-50/50 row-in" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
-                                    <div className="w-[60px] flex-shrink-0 px-4 py-3.5 text-center text-sm text-gray-500">{index + 1}</div>
-                                    <div className="w-[120px] flex-shrink-0 px-4 py-3.5 text-center">
-                                        <span className="inline-block whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">
-                                            {Math.round(k.min_nilai)} – {Math.round(k.max_nilai)}
-                                        </span>
-                                    </div>
-                                    <div className="flex-1 min-w-[300px] px-4 py-3.5 text-gray-700 break-words">{k.deskripsi}</div>
-                                </div>
-                            </div>
-                        ))
-                    )}
+                                    </td>
+                                </tr>
+                            ) : (
+                                kategoriList.slice().sort((a, b) => b.max_nilai - a.max_nilai).map((k, index) => (
+                                    <tr key={k.id} className="transition-colors duration-150 hover:bg-orange-50/60 row-in" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
+                                        <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-gray-700">{index + 1}</td>
+                                        <td className="px-4 py-3.5 text-center">
+                                            <span className="inline-block whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">
+                                                {Math.round(k.min_nilai)} – {Math.round(k.max_nilai)}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3.5 text-sm text-gray-700 break-words">{k.deskripsi}</td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

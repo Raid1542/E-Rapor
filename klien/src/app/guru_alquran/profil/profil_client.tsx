@@ -13,7 +13,7 @@ import { UserCircle2, Mail, ShieldCheck, Camera, Save, Loader2, Check, X } from 
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
 import NotifModal, { ModalConfig } from "./components/notif_modal";
-import { GlobalStyles, API, API_BASE, getHeaders, parseBackendError, getInitials, validateProfil, ProfilUser } from "./components/ui";
+import { GlobalStyles, API, API_BASE, getHeaders, parseBackendError, getInitials, validateProfil, formatRole, ProfilUser } from "./components/ui";
 
 const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300";
 const labelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700";
@@ -82,22 +82,33 @@ export default function ProfilClient() {
     };
 
     const executeUploadFoto = async () => {
-        if (!fotoFile) return;
-        setUploading(true);
-        try {
-            const token = localStorage.getItem("token");
-            const fd = new FormData(); fd.append("foto", fotoFile);
-            const res = await fetch(`${API}/upload_foto`, { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: fd });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || "Gagal mengupload foto");
-            setUser((prev) => prev ? { ...prev, profileImage: data.fotoPath } : prev);
-            setFotoFile(null);
-            if (fileRef.current) fileRef.current.value = "";
-            setTimeout(() => showModal({ type: "success", title: "Foto Diperbarui!", message: "Foto profil berhasil diupload." }), 250);
-            window.dispatchEvent(new CustomEvent("profileImageUpdated", { detail: { fotoPath: data.fotoPath } }));
-        } catch (err: any) { showModal({ type: "error", title: "Gagal Upload", message: err.message }); }
-        finally { setUploading(false); }
-    };
+    if (!fotoFile) return;
+    setUploading(true);
+    try {
+        const token = localStorage.getItem("token");
+        const fd = new FormData(); fd.append("foto", fotoFile);
+        const res = await fetch(`${API}/upload_foto`, { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Gagal mengupload foto");
+
+        // Update state lokal
+        const updatedUser = user ? { ...user, profileImage: data.fotoPath } : null;
+        setUser(updatedUser);
+
+        if (updatedUser) {
+            localStorage.setItem("currentUser", JSON.stringify(updatedUser));
+        }
+
+        setFotoFile(null);
+        if (fileRef.current) fileRef.current.value = "";
+        setTimeout(() => showModal({ type: "success", title: "Foto Diperbarui!", message: "Foto profil berhasil diupload." }), 250);
+
+        // Dispatch 2 event agar semua listener (header, layout, dll) ikut refresh
+        window.dispatchEvent(new CustomEvent("profileImageUpdated", { detail: { fotoPath: data.fotoPath } }));
+        window.dispatchEvent(new CustomEvent("userDataUpdated"));
+    } catch (err: any) { showModal({ type: "error", title: "Gagal Upload", message: err.message }); }
+    finally { setUploading(false); }
+};
 
     const openConfirmFoto = () => {
         if (!fotoFile) { showModal({ type: "warning", title: "Belum Ada Foto", message: "Pilih file foto terlebih dahulu." }); return; }
@@ -169,9 +180,9 @@ export default function ProfilClient() {
                                     {user?.email_sekolah || ""}
                                 </span>
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700 ring-1 ring-orange-200">
-                                    <ShieldCheck size={12} />
-                                    {user?.role || "Guru Al-Qur'an"}
-                                </span>
+    <ShieldCheck size={12} />
+    {formatRole(user?.role)}
+</span>
                             </div>
                         </div>
 

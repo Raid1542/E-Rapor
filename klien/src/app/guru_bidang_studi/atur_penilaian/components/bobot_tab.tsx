@@ -2,7 +2,7 @@
  * Nama File: bobot_tab.tsx
  * Fungsi: Tab Bobot — input bobot per komponen & progress total (dumb component).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 18 Desember 2026
  */
 
 "use client";

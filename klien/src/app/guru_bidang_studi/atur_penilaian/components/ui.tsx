@@ -2,7 +2,7 @@
  * Nama File: ui.tsx
  * Fungsi: GlobalStyles untuk Atur Penilaian GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 18 Desember 2026
  */
 
 "use client";

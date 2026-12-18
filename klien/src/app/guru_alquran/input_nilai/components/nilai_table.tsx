@@ -29,7 +29,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
 
     if (currentSiswa.length === 0 && !dataLoading) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-white py-16 text-center anim-scale-in">
+            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-white py-16 text-center anim-scale-in" style={{ minHeight: '300px' }}>
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                     <GraduationCap size={32} className="text-orange-300" />
                 </div>
@@ -48,7 +48,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">No.</th>
                             <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-white">Nama Siswa</th>
                             <th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NISN</th>
+                            <th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NISN</th>
                             {komponenSorted.map((k) => {
                                 const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);
                                 return (
@@ -65,7 +65,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                     <tbody className="divide-y divide-gray-100">
                         {dataLoading ? (
                             <tr>
-                                <td colSpan={totalCols} className="py-12 text-center">
+                                <td colSpan={totalCols} className="text-center py-24">
                                     <div className="flex flex-col items-center gap-2">
                                         <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-200 border-t-orange-500" />
                                         <p className="text-sm text-gray-500">Memuat data nilai...</p>
@@ -82,7 +82,7 @@ export const NilaiTable = ({ dataLoading, currentSiswa, komponenList, jenisPenil
                                         <td className="px-4 py-3 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
                                         <td className="px-4 py-3"><p className="truncate font-semibold text-gray-900" title={siswa.nama}>{siswa.nama}</p></td>
                                         <td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nis}</td>
-                                        <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nisn}</td>
+                                        <td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">{siswa.nisn}</td>
                                         {komponenSorted.map((k) => {
                                             const aktif = isKomponenAktif(k.nama_komponen, jenisPenilaianAktif);
                                             const nilai = siswa.nilai[k.id_komponen];

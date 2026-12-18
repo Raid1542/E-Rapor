@@ -39,7 +39,7 @@ export const NilaiTable = ({
 
     if (currentSiswa.length === 0 && !dataLoading) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-white py-16 text-center anim-scale-in">
+            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-white py-16 text-center anim-scale-in" style={{ minHeight: '300px' }}>
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                     <GraduationCap size={32} className="text-orange-300" />
                 </div>
@@ -72,7 +72,7 @@ export const NilaiTable = ({
                             <th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">
                                 NIS
                             </th>
-                            <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">
+                            <th className="min-w-[100px] whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">
                                 NISN
                             </th>
                             {komponenSorted.map((k) => {
@@ -107,7 +107,7 @@ export const NilaiTable = ({
                             <tr>
                                 <td
                                     colSpan={totalCols}
-                                    className="py-12 text-center"
+                                    className="text-center py-24"
                                 >
                                     <div className="flex flex-col items-center gap-2">
                                         <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-200 border-t-orange-500" />
@@ -151,7 +151,7 @@ export const NilaiTable = ({
                                         <td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">
                                             {siswa.nis}
                                         </td>
-                                        <td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">
+                                        <td className="whitespace-nowrap px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700">
                                             {siswa.nisn}
                                         </td>
                                         {komponenSorted.map((k) => {

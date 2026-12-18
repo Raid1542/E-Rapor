@@ -204,12 +204,23 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
             const komponenRows = await model.getKomponenPenilaian();
             const nilaiRapor = model.hitungRapor(nilaiFromDB, finalBobotMap, komponenRows, jenis);
 
-            let deskripsi = '';
-            if (nilaiRapor !== null) {
-                const katRows = await model.getKategoriUntukDeskripsi(mapelIdNum, semesterId, kelasIdNum, jenis);
-                deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
-                await model.upsertRapor(connection, { siswaId: siswaIdNum, mapelId: mapelIdNum, kelasId: kelasIdNum, semesterId, semester, jenis, nilaiRapor, deskripsi, userId });
-            }
+let deskripsi = '';
+if (nilaiRapor !== null) {
+    const katRows = await model.getKategoriUntukDeskripsi(mapelIdNum, semesterId, kelasIdNum, jenis);
+    deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
+}
+
+await model.upsertRapor(connection, {
+    siswaId: siswaIdNum,
+    mapelId: mapelIdNum,
+    kelasId: kelasIdNum,
+    semesterId,
+    semester,
+    jenis,
+    nilaiRapor,  
+    deskripsi,  
+    userId,
+});
 
             await connection.commit();
 

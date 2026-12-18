@@ -1,6 +1,6 @@
 /**
  * Nama File: login_form.tsx
- * Fungsi: Form login — struktur & gaya mengikuti SILAM Polibatam.
+ * Fungsi: Form login.
  */
 "use client";
 

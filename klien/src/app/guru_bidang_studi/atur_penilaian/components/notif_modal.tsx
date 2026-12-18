@@ -2,7 +2,7 @@
  * Nama File: notif_modal.tsx
  * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 18 Desember 2026
  */
 
 "use client";

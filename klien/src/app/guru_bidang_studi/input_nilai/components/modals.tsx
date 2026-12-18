@@ -1,4 +1,4 @@
-/**
+/*
  * Nama File: modals.tsx
  * Fungsi: DetailModal, EditModal, ImportModal.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
@@ -53,26 +53,29 @@ export const DetailModal = ({ isOpen, closing, siswa, kelasList, selectedKelas, 
                     <div>
                         <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Rapor Penilaian</p></div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            {[{ label: "PTS", nilai: siswa.nilai_rapor_pts, deskripsi: siswa.deskripsi_pts, status: statusPTS }, { label: "PAS", nilai: siswa.nilai_rapor_pas, deskripsi: siswa.deskripsi_pas, status: statusPAS }].map((r) => (
-                                <div key={r.label} className={`min-w-0 rounded-xl border-2 p-5 transition-all ${r.nilai && r.nilai > 0 ? "border-orange-200 bg-orange-50" : "border-gray-200 bg-gray-50"}`}>
-                                    <div className="mb-4 flex items-center gap-3">
-                                        <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ${r.nilai && r.nilai > 0 ? "bg-orange-200" : "bg-gray-200"}`}>
-                                            <span className={`text-sm font-bold ${r.nilai && r.nilai > 0 ? "text-orange-800" : "text-gray-500"}`}>{r.label}</span>
+                            {[{ label: "PTS", nilai: siswa.nilai_rapor_pts, deskripsi: siswa.deskripsi_pts, status: statusPTS }, { label: "PAS", nilai: siswa.nilai_rapor_pas, deskripsi: siswa.deskripsi_pas, status: statusPAS }].map((r) => {
+                                const hasValue = r.nilai !== null && r.nilai !== undefined;
+                                return (
+                                    <div key={r.label} className={`min-w-0 rounded-xl border-2 p-5 transition-all ${hasValue ? "border-orange-200 bg-orange-50" : "border-gray-200 bg-gray-50"}`}>
+                                        <div className="mb-4 flex items-center gap-3">
+                                            <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ${hasValue ? "bg-orange-200" : "bg-gray-200"}`}>
+                                                <span className={`text-sm font-bold ${hasValue ? "text-orange-800" : "text-gray-500"}`}>{r.label}</span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className={`text-sm font-bold ${hasValue ? "text-gray-900" : "text-gray-500"}`}>Rapor {r.label}</p>
+                                                <p className="text-xs text-gray-500">{r.status === "aktif" ? "Aktif" : r.status === "selesai" ? "Selesai" : "Menunggu"}</p>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className={`text-sm font-bold ${r.nilai && r.nilai > 0 ? "text-gray-900" : "text-gray-500"}`}>Rapor {r.label}</p>
-                                            <p className="text-xs text-gray-500">{r.status === "aktif" ? "Aktif" : r.status === "selesai" ? "Selesai" : "Menunggu"}</p>
+                                        <div className="py-3 text-center">
+                                            <div className={`text-3xl font-bold ${hasValue ? "text-orange-700" : "text-gray-300"}`}>{roundNilai(r.nilai) ?? "—"}</div>
+                                        </div>
+                                        <div className={`border-t pt-4 ${hasValue ? "border-orange-200" : "border-gray-200"}`}>
+                                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Deskripsi</p>
+                                            <p className="break-words text-sm font-medium leading-relaxed text-gray-800">{r.deskripsi || <span className="italic text-gray-400">Belum ada deskripsi</span>}</p>
                                         </div>
                                     </div>
-                                    <div className="py-3 text-center">
-                                        <div className={`text-3xl font-bold ${r.nilai && r.nilai > 0 ? "text-orange-700" : "text-gray-300"}`}>{roundNilai(r.nilai) ?? "—"}</div>
-                                    </div>
-                                    <div className={`border-t pt-4 ${r.nilai && r.nilai > 0 ? "border-orange-200" : "border-gray-200"}`}>
-                                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Deskripsi</p>
-                                        <p className="break-words text-sm font-medium leading-relaxed text-gray-800">{r.deskripsi || <span className="italic text-gray-400">Belum ada deskripsi</span>}</p>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 

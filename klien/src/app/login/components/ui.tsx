@@ -30,11 +30,9 @@ export interface LoginFormState {
     role: string;
 }
 
-// 🔵 Gaya input SILAM: rounded besar, bg abu-abu muda, padding lega
 export const fieldCls =
     "w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-4 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/10";
 
-// 🔵 Label SILAM: normal case, bukan uppercase
 export const labelCls = "mb-2 block text-sm font-medium text-gray-700";
 
 export const isSafeRedirect = (url: string | null): boolean => {

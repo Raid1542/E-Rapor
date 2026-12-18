@@ -1,6 +1,6 @@
 /**
  * Nama File: notif_modal.tsx
- * Fungsi: Modal notifikasi — DISALIN PERSIS dari profil/components/notif_modal.tsx.
+ * Fungsi: Modal notifikasi.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 14 Desember 2026
  */

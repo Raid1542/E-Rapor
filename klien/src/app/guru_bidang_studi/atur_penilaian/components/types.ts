@@ -1,8 +1,8 @@
 /**
  * Nama File: types.ts
- * Fungsi: Konstanta, tipe data, dan helper untuk Atur Penilaian GBS.
+ * Fungsi: Konstanta, tipe data, dan helper functions untuk Atur Penilaian GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 18 Desember 2026
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-bidang-studi`;
@@ -16,18 +16,22 @@ export interface BobotItem { komponen_id: number; bobot: number; }
 export interface CoverageInfo { covered: boolean; gaps?: string[]; }
 export interface BatchKategoriItem { id?: number; min_nilai: number; max_nilai: number; deskripsi: string; isNew?: boolean; }
 
+// Header auth untuk fetch
 export const getHeaders = () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 };
 
+// Parse error dari backend
 export const parseBackendError = async (res: Response): Promise<{ message: string }> => {
     try { const data = await res.json(); return { message: data.message || "Terjadi kesalahan" }; }
     catch { return { message: "Gagal memproses response dari server" }; }
 };
 
+// Cek deskripsi melebihi batas karakter
 export const hasOverLimit = (deskripsi: string, max: number): boolean => (deskripsi || "").trim().length > max;
 
+// Validasi seluruh batch kategori
 export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: boolean; errors: string[] } => {
     const errors: string[] = [];
     if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
@@ -54,6 +58,7 @@ export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: bool
     return { valid: errors.length === 0, errors };
 };
 
+// Cek apakah ada perubahan dibanding data awal
 export const hasBatchChanges = (current: BatchKategoriItem[], original: BatchKategoriItem[]): boolean => {
     if (original.length === 0) return true;
     if (current.length !== original.length) return true;
@@ -67,6 +72,7 @@ export const hasBatchChanges = (current: BatchKategoriItem[], original: BatchKat
     return false;
 };
 
+// Error per baris kategori
 export const getRowErrors = (k: BatchKategoriItem): string[] => {
     const errors: string[] = [];
     if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push("Nilai tidak valid");

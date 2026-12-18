@@ -1,147 +1,167 @@
 /**
  * Nama File: profilController.js
- * Fungsi: Controller manajemen profil guru kelas (edit profil, ganti password, upload foto).
- *         Menangani operasi CRUD untuk data profil guru di tabel user dan guru.
+ * Fungsi: Controller manajemen profil guru kelas (get, edit, ganti password, upload foto).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
 
 const db = require('../../config/db');
 const hashUtils = require('../../utils/hash');
-const guruModel = require('../../models/admin/guruModel');
+
+// Helper: build user object — pakai role dari JWT (req.user.role)
+const buildUserObject = (userRows, guruRows, jwtRole) => {
+    return {
+        id: userRows[0].id_user,
+        role: jwtRole || 'guru_kelas',
+        nama_lengkap: userRows[0].nama_lengkap,
+        email_sekolah: userRows[0].email_sekolah,
+        niy: guruRows[0]?.niy || null,
+        nuptk: guruRows[0]?.nuptk || null,
+        jenis_kelamin: guruRows[0]?.jenis_kelamin || null,
+        no_telepon: guruRows[0]?.no_telepon || null,
+        alamat: guruRows[0]?.alamat || null,
+        tempat_lahir: guruRows[0]?.tempat_lahir || null,
+        tanggal_lahir: guruRows[0]?.tanggal_lahir || null,
+        profileImage: guruRows[0]?.foto_path || null,
+    };
+};
 
 /**
- * Update profil guru (tabel user + guru).
+ * GET /profil — Ambil data profil guru kelas.
  */
-exports.editProfil = async (req, res) => {
+exports.getProfil = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { nama_lengkap, email_sekolah, niy, nuptk, jenis_kelamin, no_telepon, alamat } = req.body;
 
-        // Validasi input wajib
-        if (!nama_lengkap || !email_sekolah) {
-            return res.status(400).json({ message: 'Nama dan email wajib diisi' });
-        }
-
-        // Update data user
-        await db.execute(
-            'UPDATE user SET nama_lengkap = ?, email_sekolah = ? WHERE id_user = ?',
-            [nama_lengkap, email_sekolah, userId]
-        );
-
-        // Update data guru
-        await db.execute(
-            'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ? WHERE user_id = ?',
-            [niy, nuptk, jenis_kelamin, no_telepon, alamat, userId]
-        );
-
-        // Ambil data terbaru untuk response
         const [userRows] = await db.execute(
             'SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?',
             [userId]
         );
+
         const [guruRows] = await db.execute(
-            'SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, foto_path FROM guru WHERE user_id = ?',
+            'SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?',
             [userId]
         );
 
-        // Validasi data ditemukan
-        if (userRows.length === 0 || guruRows.length === 0) {
-            return res.status(404).json({ message: 'Profil tidak ditemukan' });
+        if (userRows.length === 0) {
+            return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
         }
 
-        // Return data profil lengkap
-        res.json({
-            message: 'Profil berhasil diperbarui',
-            user: {
-                id: userRows[0].id_user,
-                role: 'guru kelas',
-                nama_lengkap: userRows[0].nama_lengkap,
-                email_sekolah: userRows[0].email_sekolah,
-                niy: guruRows[0].niy,
-                nuptk: guruRows[0].nuptk,
-                jenis_kelamin: guruRows[0].jenis_kelamin,
-                no_telepon: guruRows[0].no_telepon,
-                alamat: guruRows[0].alamat,
-                profileImage: guruRows[0].foto_path || null
-            }
-        });
+        const user = buildUserObject(userRows, guruRows, req.user.role);
+        res.json({ success: true, user });
     } catch (err) {
-        console.error('Error editProfil:', err);
-        res.status(500).json({ message: 'Gagal memperbarui profil' });
+        console.error('Error getProfil guru_kelas:', err);
+        res.status(500).json({ success: false, message: 'Gagal mengambil profil' });
     }
 };
 
 /**
- * Ganti password user (minimal 8 karakter).
+ * PUT /profil — Update profil guru kelas (upsert pattern).
+ */
+exports.editProfil = async (req, res) => {
+    try {
+        const { nama_lengkap, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir } = req.body;
+
+        if (!nama_lengkap) {
+            return res.status(400).json({ success: false, message: 'Nama lengkap wajib diisi' });
+        }
+
+        const userId = req.user.id;
+
+        // Email sekolah tidak bisa diubah oleh guru (hanya admin)
+        await db.execute('UPDATE user SET nama_lengkap = ? WHERE id_user = ?', [nama_lengkap, userId]);
+
+        // Cek apakah user punya baris di tabel guru
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
+
+        if (cekGuru.length > 0) {
+            // Sudah ada → UPDATE
+            await db.execute(
+                'UPDATE guru SET niy = ?, nuptk = ?, jenis_kelamin = ?, no_telepon = ?, alamat = ?, tempat_lahir = ?, tanggal_lahir = ? WHERE user_id = ?',
+                [niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null, userId]
+            );
+        } else {
+            // Belum ada → INSERT
+            await db.execute(
+                'INSERT INTO guru (user_id, niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [userId, niy || null, nuptk || null, jenis_kelamin || null, no_telepon || null, alamat || null, tempat_lahir || null, tanggal_lahir || null]
+            );
+        }
+
+        // Ambil data terbaru untuk response
+        const [userRows] = await db.execute('SELECT id_user, nama_lengkap, email_sekolah FROM user WHERE id_user = ?', [userId]);
+        const [guruRows] = await db.execute('SELECT niy, nuptk, jenis_kelamin, no_telepon, alamat, tempat_lahir, tanggal_lahir, foto_path FROM guru WHERE user_id = ?', [userId]);
+
+        const user = buildUserObject(userRows, guruRows, req.user.role);
+        res.json({ success: true, message: 'Profil berhasil diperbarui', user });
+    } catch (err) {
+        console.error('Error editProfil guru_kelas:', err);
+        res.status(500).json({ success: false, message: 'Gagal memperbarui profil' });
+    }
+};
+
+/**
+ * PUT /ganti-password — Ganti password (minimal 8 karakter).
  */
 exports.gantiPassword = async (req, res) => {
     try {
-        const userId = req.user.id;
         const { oldPassword, newPassword } = req.body;
+        const userId = req.user.id;
 
-        // Validasi input password
-        if (!oldPassword || !newPassword || newPassword.length < 8) {
-            return res.status(400).json({
-                message: 'Password lama & baru wajib, minimal 8 karakter'
-            });
+        if (!oldPassword || !newPassword) {
+            return res.status(400).json({ success: false, message: 'Password lama dan baru wajib diisi' });
         }
 
-        // Ambil password lama dari database
-        const [rows] = await db.execute(
-            'SELECT password FROM user WHERE id_user = ?',
-            [userId]
-        );
+        if (newPassword.length < 8) {
+            return res.status(400).json({ success: false, message: 'Password baru minimal 8 karakter' });
+        }
+
+        const [rows] = await db.execute('SELECT password FROM user WHERE id_user = ?', [userId]);
+
         if (rows.length === 0) {
-            return res.status(404).json({ message: 'User tidak ditemukan' });
+            return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
         }
 
-                // Verifikasi password lama dengan hashUtils
         const isMatch = await hashUtils.comparePassword(oldPassword, rows[0].password);
+
         if (!isMatch) {
-            return res.status(400).json({ message: 'Kata sandi lama salah' });
+            return res.status(400).json({ success: false, message: 'Kata sandi lama salah' });
         }
 
-        // Hash password baru dan update ke database
         const newHashedPassword = await hashUtils.hashPassword(newPassword);
-        await db.execute('UPDATE user SET password = ? WHERE id_user = ?', [
-            newHashedPassword,
-            userId
-        ]);
+        await db.execute('UPDATE user SET password = ? WHERE id_user = ?', [newHashedPassword, userId]);
 
-        res.json({ message: 'Kata sandi berhasil diubah' });
+        res.json({ success: true, message: 'Kata sandi berhasil diubah' });
     } catch (err) {
-        console.error('Error gantiPassword:', err);
-        res.status(500).json({ message: 'Gagal mengubah kata sandi' });
+        console.error('Error gantiPassword guru_kelas:', err);
+        res.status(500).json({ success: false, message: 'Gagal mengubah kata sandi' });
     }
 };
 
 /**
- * Upload foto profil guru.
+ * PUT /upload_foto — Upload foto profil (upsert pattern).
  */
 exports.uploadFotoProfil = async (req, res) => {
     try {
-        // Validasi file foto
         if (!req.file) {
-            return res.status(400).json({ message: 'File foto diperlukan' });
+            return res.status(400).json({ success: false, message: 'File foto diperlukan' });
         }
 
         const userId = req.user.id;
         const fotoPath = `/uploads/${req.file.filename}`;
 
-        // Update path foto di database
-        const success = await guruModel.updateFoto(userId, fotoPath);
-        if (!success) {
-            return res.status(404).json({ message: 'Guru tidak ditemukan' });
+        // Upsert: cek apakah baris guru ada
+        const [cekGuru] = await db.execute('SELECT id_guru FROM guru WHERE user_id = ?', [userId]);
+
+        if (cekGuru.length > 0) {
+            await db.execute('UPDATE guru SET foto_path = ? WHERE user_id = ?', [fotoPath, userId]);
+        } else {
+            await db.execute('INSERT INTO guru (user_id, foto_path) VALUES (?, ?)', [userId, fotoPath]);
         }
 
-        res.json({
-            success: true,
-            message: 'Foto profil berhasil diupload',
-            fotoPath
-        });
+        res.json({ success: true, message: 'Foto profil berhasil diupload', fotoPath });
     } catch (err) {
-        console.error('Error uploadFotoProfil:', err);
-        res.status(500).json({ message: 'Gagal mengupload foto' });
+        console.error('Error uploadFotoProfil guru_kelas:', err);
+        res.status(500).json({ success: false, message: 'Gagal mengupload foto' });
     }
 };
