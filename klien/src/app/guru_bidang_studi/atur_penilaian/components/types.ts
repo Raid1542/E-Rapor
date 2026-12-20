@@ -3,6 +3,7 @@
  * Fungsi: Konstanta, tipe data, dan helper functions untuk Atur Penilaian GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 18 Desember 2026
+ * Update: 20 Des 2026 - Perbaiki pesan error overlap jadi lebih jelas
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-bidang-studi`;
@@ -31,10 +32,11 @@ export const parseBackendError = async (res: Response): Promise<{ message: strin
 // Cek deskripsi melebihi batas karakter
 export const hasOverLimit = (deskripsi: string, max: number): boolean => (deskripsi || "").trim().length > max;
 
-// Validasi seluruh batch kategori
+// ✅ PERBAIKAN: Validasi seluruh batch kategori dengan pesan overlap yang jelas
 export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: boolean; errors: string[] } => {
     const errors: string[] = [];
     if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+    
     batch.forEach((k, i) => {
         if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
         else {
@@ -45,16 +47,30 @@ export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: bool
         if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
         else if (k.deskripsi.trim().length > MAX_CHAR.akademik) errors.push(`Baris ${i + 1}: Deskripsi maksimal ${MAX_CHAR.akademik} karakter.`);
     });
+    
+    // ✅ Deteksi overlap dengan info baris yang konflik
     const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
-    const covered = new Set<number>();
-    let hasOverlap = false;
-    sorted.forEach((k) => {
+    const covered = new Map<number, number>();
+    const overlapDetails: string[] = [];
+    
+    sorted.forEach((k, idx) => {
         for (let i = Math.floor(k.min_nilai); i <= Math.floor(k.max_nilai); i++) {
-            if (covered.has(i)) hasOverlap = true;
-            covered.add(i);
+            if (covered.has(i)) {
+                const firstRow = covered.get(i)! + 1;
+                const secondRow = idx + 1;
+                overlapDetails.push(`Angka ${i} ada di baris ${firstRow} dan baris ${secondRow}`);
+            } else {
+                covered.set(i, idx);
+            }
         }
     });
-    if (hasOverlap) errors.push("Ada overlap pada range nilai.");
+    
+    if (overlapDetails.length > 0) {
+        const contoh = overlapDetails.slice(0, 3).join("\n");
+        const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+        errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}\n\nPastikan setiap angka hanya masuk ke satu kategori.`);
+    }
+    
     return { valid: errors.length === 0, errors };
 };
 

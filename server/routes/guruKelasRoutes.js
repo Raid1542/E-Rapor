@@ -324,21 +324,36 @@ router.get('/kokurikuler/:siswaId', guruKelasOnly, validateIdParam('siswaId'), c
 router.put('/kokurikuler/:siswaId', guruKelasOnly, validateIdParam('siswaId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiKokurikuler));
 
 // ==========================================================================
-// ROUTE: NILAI AKADEMIK
+// ROUTE: INPUT NILAI GK (REFACTOR - 18 Desember 2026)
+// ⚠️ PENTING: Route SPESIFIK (tanpa :param) HARUS di atas route DINAMIS!
 // ==========================================================================
 
-router.get('/mapel', guruKelasOnly, cekTahunAjaranAktif, safeHandler(guruKelasControllers.getMapelForGuruKelas));
-router.get('/nilai/cek-status-kategori', guruKelasOnly, cekTahunAjaranAktif, cekPenilaianStatus, safeHandler(guruKelasControllers.cekStatusKategoriAkademik));
-router.get('/nilai/import-template', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, safeHandler(guruKelasControllers.downloadTemplateNilai));
-router.post('/nilai/import', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, cekPenilaianStatus, cekGuruKelasDitugaskan, uploadExcel.single('file'), safeHandler(guruKelasControllers.importNilaiExcel));
-router.get('/nilai/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getNilaiByMapel));
-router.put('/nilai-komponen/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), (req, res, next) => {
-    req.validatedMapelId = req.params.mapelId;
-    req.validatedSiswaId = req.params.siswaId;
-    next();
-}, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiKomponen));
-router.put('/nilai-rapor/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiRapor));
-router.get('/nilai-ekspor/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.eksporNilaiExcel));
+// --- 1. Daftar Mapel (Wajib + Pilihan + Al-Qur'an) ---
+router.get('/nilai/mapel', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, safeHandler(guruKelasControllers.getDaftarMapel));
+
+// --- 2. Cek Status Konfigurasi (Bobot + Kategori) ---
+router.get('/nilai/cek-status-kategori', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, safeHandler(guruKelasControllers.cekStatusKategori));
+
+// --- 3. Download Template Excel (WRITE - HANYA Mapel Wajib) ---
+router.get('/nilai/import-template', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, safeHandler(guruKelasControllers.downloadTemplate));
+
+// --- 4. Import Nilai dari Excel (WRITE - HANYA Mapel Wajib) ---
+router.post('/nilai/import', guruKelasOnly, cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, uploadExcel.single('file'), safeHandler(guruKelasControllers.importNilaiExcel));
+
+// --- 5. Lihat Nilai Siswa (READ - Semua Jenis Mapel) ---
+// ⚠️ Route dinamis WAJIB di paling bawah!
+router.get('/nilai/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getNilaiByMapel));
+
+// --- 6. Edit Nilai Komponen (WRITE - HANYA Mapel Wajib) ---
+router.put('/nilai-komponen/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.simpanNilaiKomponen));
+
+// --- 7. Export Nilai ke Excel (READ - Semua Jenis Mapel) ---
+// ⚠️ TODO: Belum diimplementasi di controller baru
+// router.get('/nilai-ekspor/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.eksporNilaiExcel));
+
+// --- 8. Update Nilai Rapor Manual (WRITE - HANYA Mapel Wajib) ---
+// ⚠️ TODO: Belum diimplementasi di controller baru
+// router.put('/nilai-rapor/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiRapor));
 
 // ==========================================================================
 // ROUTE: ATUR PENILAIAN (UPDATED - 18 Desember 2026)

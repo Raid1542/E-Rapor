@@ -1,8 +1,10 @@
 /*
  * Nama File: filter_bar.tsx
  * Fungsi: Filter mapel, kelompok, search, tombol import.
+ *         Tombol Import: disabled + tooltip jika konfigurasi belum lengkap.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 11 Desember 2026
+ * Update: 20 Des 2026 - Tombol Import disabled (bukan hilang) saat konfigurasi belum lengkap
  */
 
 "use client";
@@ -39,6 +41,16 @@ export const FilterBar = ({
         const num = Number(value);
         return Number.isNaN(num) ? null : num;
     };
+
+    // Tentukan apakah tombol Import harus disabled
+    const importDisabled = isReadOnly || konfigurasiBelumLengkap;
+
+    // Tooltip untuk tombol Import
+    const importTooltip = isReadOnly
+        ? "🔒 Periode belum aktif atau sudah selesai."
+        : konfigurasiBelumLengkap
+          ? "⚠️ Konfigurasi belum lengkap. Lengkapi bobot & kategori di menu Atur Penilaian."
+          : "Import nilai dari Excel";
 
     return (
         <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
@@ -115,14 +127,19 @@ export const FilterBar = ({
                             )}
                         </div>
                         <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto">
-                            {!isReadOnly && !konfigurasiBelumLengkap && (
-                                <button
-                                    onClick={onImportClick}
-                                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95"
-                                >
-                                    <Upload size={16} /> Import Nilai
-                                </button>
-                            )}
+                            {/* ✅ Tombol Import: SELALU MUNCUL, tapi disabled jika konfigurasi belum lengkap */}
+                            <button
+                                onClick={!importDisabled ? onImportClick : undefined}
+                                disabled={importDisabled}
+                                title={importTooltip}
+                                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition-all duration-200 ${
+                                    importDisabled
+                                        ? "cursor-not-allowed bg-gray-200 text-gray-400"
+                                        : "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white hover:shadow-md active:scale-95"
+                                }`}
+                            >
+                                <Upload size={16} /> Import Nilai
+                            </button>
                         </div>
                     </div>
                 )}

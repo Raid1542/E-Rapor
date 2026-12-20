@@ -3,6 +3,7 @@
  * Fungsi: Controller utama input nilai Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 4 Desember 2026
+ * Update: 20 Des 2026 - Tambah statusKonfigurasi di response + validasi di download template
  */
 
 const model = require("../../../models/guru_alquran/nilaiAlquranModel");
@@ -148,6 +149,13 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
         const komponenList = await model.getKomponenPenilaian();
 
         if (siswaRows.length === 0) {
+            // ✅ TAMBAH: Cek status konfigurasi meskipun siswa kosong
+            const statusKonfigurasi = await model.cekStatusKonfigurasi(
+                kelompokId,
+                mapelId,
+                semesterId,
+                jenisAktif || "PTS",
+            );
             return res.json({
                 success: true,
                 kelompok: kelompokId,
@@ -156,6 +164,7 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
                 siswaList: [],
                 jenis_penilaian_aktif: jenisAktif,
                 semester,
+                statusKonfigurasi,  // ✅ TAMBAH
             });
         }
 
@@ -167,11 +176,6 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
         );
         const raporRows = await model.getRaporAlquran(
             siswaIds,
-            mapelId,
-            semesterId,
-        );
-        const bobotRows = await model.getBobotLengkap(
-            kelompokId,
             mapelId,
             semesterId,
         );
@@ -248,26 +252,23 @@ exports.getNilaiByKelompokAndMapel = async (req, res) => {
             };
         });
 
-        let bobotSudahDiatur;
-        if (jenisAktif === "PTS") {
-            bobotSudahDiatur = true;
-        } else {
-            const totalBobot = bobotRows.reduce(
-                (sum, b) => sum + parseFloat(b.bobot || 0),
-                0,
-            );
-            bobotSudahDiatur = Math.abs(totalBobot - 100) < 0.01;
-        }
+        // ✅ TAMBAH: Cek status konfigurasi lengkap (bobot + kategori)
+        const statusKonfigurasi = await model.cekStatusKonfigurasi(
+            kelompokId,
+            mapelId,
+            semesterId,
+            jenisAktif || "PTS",
+        );
 
         return res.json({
             success: true,
             kelompok: kelompokId,
             nama_mapel: mapelInfo.nama_mapel,
-            bobotSudahDiatur,
             komponen: komponenList,
             siswaList,
             jenis_penilaian_aktif: jenisAktif,
             semester,
+            statusKonfigurasi,  // ✅ TAMBAH: info lengkap bobot + kategori
         });
     } catch (err) {
         console.error("Error getNilaiByKelompokAndMapel:", err);
@@ -489,6 +490,7 @@ exports.downloadTemplateNilaiAlquran = async (req, res) => {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
         const tahunAjaranIndukId = getTahunAjaranIndukId(req);
         const userId = req.user.id;
+        const jenis = req.penilaianContext?.jenis || "PTS";  // ✅ TAMBAH
 
         if (
             !mapelId ||
@@ -533,6 +535,22 @@ exports.downloadTemplateNilaiAlquran = async (req, res) => {
         const semesterId = taRows[0].id_tahun_ajaran;
         const semester = taRows[0].semester;
         const tahunAjaran = taRows[0].tahun_ajaran || "-";
+
+        // ✅ TAMBAH: Validasi konfigurasi sebelum download template (seragam dengan GK/GBS)
+        const statusCheck = await model.cekStatusKonfigurasi(
+            kelompokIdNum,
+            mapelIdNum,
+            semesterId,
+            jenis,
+        );
+        if (!statusCheck.configured) {
+            const celah = statusCheck.kategori?.celah || [];
+            return res.status(400).json({
+                success: false,
+                message: `Konfigurasi ${jenis} Belum Lengkap. Bobot: ${statusCheck.bobot.total}%, Celah: ${celah.join(", ")}`,
+                code: "KONFIGURASI_BELUM_LENGKAP",
+            });
+        }
 
         const komponenList = await model.getKomponenPenilaian();
         const { komponen: komponenUntukTemplate, jenis: jenisPenilaian } =

@@ -3,6 +3,7 @@
  * Fungsi: Custom hook untuk semua logic Input Nilai Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 11 Desember 2026
+ * Update: 20 Des 2026 - Samakan pola dengan GK/GBS (hapus bobotSudahDiatur, pakai statusKonfigurasi)
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -43,8 +44,16 @@ export const useInputNilai = () => {
 
     // ====== STATE: Konfigurasi ======
     const [statusKategori, setStatusKategori] = useState<StatusKategori | null>(null);
-    const [bobotSudahDiatur, setBobotSudahDiatur] = useState<boolean>(true);
-    const konfigurasiBelumLengkap = (statusKategori ? !statusKategori.configured : false) || (jenisPenilaianAktif !== "PTS" && !bobotSudahDiatur);
+
+    // ====== COMPUTED: Status konfigurasi (turun dari statusKategori) ======
+    const jenisAktif = statusKategori?.jenis_penilaian || statusKategori?.periode_aktif || jenisPenilaianAktif;
+    const katData = statusKategori?.kategori;
+    const celahAktif = katData
+        ? (katData[jenisAktif === "PAS" ? "pas" : "pts"]?.celah ?? katData.celah ?? [])
+        : [];
+    const bobotSudahDiatur = statusKategori ? statusKategori.bobot?.status === "lengkap" : true;
+    const kategoriBelumLengkap = celahAktif.length > 0;
+    const konfigurasiBelumLengkap = statusKategori ? !statusKategori.configured : false;
 
     // ====== STATE: Modal ======
     const [modal, setModal] = useState<ModalConfig | null>(null);
@@ -126,33 +135,37 @@ export const useInputNilai = () => {
         fetchData();
     }, [router, showModal]);
 
-    // ====== EFFECT: Fetch Nilai Siswa ======
+    // ====== EFFECT: Cek Status Konfigurasi ======
     const cekStatusKategori = useCallback(async (mapelId: number, kelompokId: number) => {
         try {
             const token = localStorage.getItem("token");
             if (!token) return;
-            const res = await fetch(`${API}/nilai/cek-status-kategori?mapel_id=${mapelId}&kelompok_id=${kelompokId}`, { headers: { Authorization: `Bearer ${token}` } });
+            const res = await fetch(`${API}/nilai/cek-status-kategori?mapel_id=${mapelId}&kelompok_id=${kelompokId}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
             if (res.ok) { const data = await res.json(); if (data.success) setStatusKategori(data.data); }
         } catch (err) { console.error("Error cekStatusKategori:", err); }
     }, []);
 
+    // ====== EFFECT: Fetch Nilai Siswa ======
     useEffect(() => {
         if (!selectedMapel || !selectedKelompok || Number.isNaN(selectedMapel) || Number.isNaN(selectedKelompok)) {
-            setSiswaList([]); setFilteredSiswa([]); setStatusKategori(null); setBobotSudahDiatur(true); return;
+            setSiswaList([]); setFilteredSiswa([]); setStatusKategori(null); return;
         }
         const fetchNilai = async () => {
             setDataLoading(true);
             try {
                 const token = localStorage.getItem("token");
                 if (!token) return;
-                const res = await fetch(`${API}/nilai/${selectedKelompok}/${selectedMapel}`, { headers: { Authorization: `Bearer ${token}` } });
+                const res = await fetch(`${API}/nilai/${selectedKelompok}/${selectedMapel}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
                 if (!res.ok) {
                     const err = await parseBackendError(res);
                     if (res.status === 403) { showModal({ type: "error", title: "Akses Ditolak", message: err.message }); return; }
                     throw new Error(err.message);
                 }
                 const data = await res.json();
-                setBobotSudahDiatur(data.bobotSudahDiatur !== false);
                 const mapped: SiswaNilai[] = (data.siswaList || []).map((s: any) => ({
                     id: s.id, nama: s.nama, nis: s.nis || "-", nisn: s.nisn || "-", kelas: s.kelas || "-",
                     nilai_rapor_pts: roundNilai(s.nilai_rapor_pts), deskripsi_pts: s.deskripsi_pts ?? null, is_locked_pts: s.is_locked_pts || false,
@@ -160,7 +173,13 @@ export const useInputNilai = () => {
                     nilai: Object.fromEntries(Object.entries(s.nilai || {}).map(([k, v]) => [Number(k), roundNilai(v as number)])),
                 }));
                 setSiswaList(mapped); setFilteredSiswa(mapped);
-                cekStatusKategori(selectedMapel, selectedKelompok);
+
+                // ✅ Gunakan statusKonfigurasi dari backend jika ada, fallback ke cek terpisah
+                if (data.statusKonfigurasi) {
+                    setStatusKategori(data.statusKonfigurasi);
+                } else {
+                    cekStatusKategori(selectedMapel, selectedKelompok);
+                }
             } catch (err: any) {
                 showModal({ type: "error", title: "Gagal Memuat", message: err.message || "Gagal memuat data nilai." });
             } finally { setDataLoading(false); }
@@ -197,7 +216,6 @@ export const useInputNilai = () => {
     const handleEdit = (siswa: SiswaNilai) => {
         if (isReadOnly) return showModal({ type: "warning", title: "Mode Baca Saja", message: readOnlyReason === "locked" ? "Periode sudah selesai dan data dikunci." : "Periode belum aktif." });
         if (konfigurasiBelumLengkap && statusKategori) return showModal({ type: "error", title: "Konfigurasi Belum Lengkap", message: buildKonfigurasiWarningMessage(statusKategori) });
-        if (!bobotSudahDiatur) return showModal({ type: "error", title: "Bobot Belum Diatur", message: "Silakan atur bobot komponen terlebih dahulu di menu Atur Penilaian > Bobot." });
         if (jenisPenilaianAktif === "PTS" && siswa.is_locked_pts) return showModal({ type: "warning", title: "Nilai PTS Terkunci", message: "Nilai rapor PTS sudah dikunci dan tidak dapat diubah." });
         if (jenisPenilaianAktif === "PAS" && siswa.is_locked_pas) return showModal({ type: "warning", title: "Nilai PAS Terkunci", message: "Nilai rapor PAS sudah dikunci dan tidak dapat diubah." });
         setEditingSiswa(siswa); setEditingNilai({ ...siswa.nilai }); setEditingErrors({}); setShowEdit(true);
@@ -254,7 +272,6 @@ export const useInputNilai = () => {
         if (!selectedMapel || !selectedKelompok) return showModal({ type: "warning", title: "Pilih Mapel dan Kelompok", message: "Silakan pilih mata pelajaran dan kelompok terlebih dahulu." });
         if (isReadOnly) return showModal({ type: "warning", title: "Mode Baca Saja", message: readOnlyReason === "locked" ? "Periode sudah selesai." : "Periode belum aktif." });
         if (konfigurasiBelumLengkap && statusKategori) return showModal({ type: "error", title: "Konfigurasi Belum Lengkap", message: buildKonfigurasiWarningMessage(statusKategori) });
-        if (!bobotSudahDiatur) return showModal({ type: "error", title: "Bobot Belum Diatur", message: "Silakan atur bobot komponen terlebih dahulu di menu Atur Penilaian > Bobot." });
         setImportFile(null); if (importFileInputRef.current) importFileInputRef.current.value = "";
         setImportClosing(false);
         importManualCloseRef.current = false;
@@ -265,7 +282,6 @@ export const useInputNilai = () => {
     const handleDownloadTemplate = async () => {
         if (!selectedMapel || !selectedKelompok) return;
         if (konfigurasiBelumLengkap && statusKategori) return showModal({ type: "error", title: "Konfigurasi Belum Lengkap", message: buildKonfigurasiWarningMessage(statusKategori) });
-        if (!bobotSudahDiatur) return showModal({ type: "error", title: "Bobot Belum Diatur", message: "Silakan atur bobot komponen terlebih dahulu di menu Atur Penilaian > Bobot." });
         setDownloadingTemplate(true);
         try {
             const token = localStorage.getItem("token");
@@ -274,9 +290,18 @@ export const useInputNilai = () => {
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement("a"); a.href = url;
-            const namaMapel = mapelList.find((m) => m.id_mata_pelajaran === selectedMapel)?.nama_mapel || "Mapel";
-            const namaKelompok = kelompokList.find((k) => k.id_kelompok === selectedKelompok)?.nama_kelompok || "Kelompok";
-            a.download = `Template_Nilai_${namaMapel.replace(/[^a-z0-9]/gi, "_")}_${namaKelompok.replace(/[^a-z0-9]/gi, "_")}.xlsx`;
+
+            // ✅ Ambil nama file dari header Content-Disposition (jika ada)
+            const contentDisposition = response.headers.get("content-disposition");
+            let fileName = `Template_Nilai_${mapelList.find((m) => m.id_mata_pelajaran === selectedMapel)?.nama_mapel || "Mapel"}_${kelompokList.find((k) => k.id_kelompok === selectedKelompok)?.nama_kelompok || "Kelompok"}.xlsx`;
+            if (contentDisposition) {
+                const match = contentDisposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
+                if (match && match[1]) {
+                    fileName = decodeURIComponent(match[1].replace(/"/g, ""));
+                }
+            }
+            a.download = fileName;
+
             document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url); document.body.removeChild(a);
             closeImport();
             setTimeout(() => {
@@ -309,7 +334,6 @@ export const useInputNilai = () => {
             const refreshRes = await fetch(`${API}/nilai/${selectedKelompok}/${selectedMapel}`, { headers: { Authorization: `Bearer ${token}` } });
             if (refreshRes.ok) {
                 const refreshData = await refreshRes.json();
-                setBobotSudahDiatur(refreshData.bobotSudahDiatur !== false);
                 const mapped: SiswaNilai[] = (refreshData.siswaList || []).map((s: any) => ({
                     id: s.id, nama: s.nama, nis: s.nis || "-", nisn: s.nisn || "-", kelas: s.kelas || "-",
                     nilai_rapor_pts: roundNilai(s.nilai_rapor_pts), deskripsi_pts: s.deskripsi_pts ?? null, is_locked_pts: s.is_locked_pts || false,
@@ -317,6 +341,8 @@ export const useInputNilai = () => {
                     nilai: Object.fromEntries(Object.entries(s.nilai || {}).map(([k, v]) => [Number(k), roundNilai(v as number)])),
                 }));
                 setSiswaList(mapped); setFilteredSiswa(mapped);
+                // ✅ Refresh status konfigurasi setelah import
+                cekStatusKategori(selectedMapel, selectedKelompok);
             }
             closeImport();
             setTimeout(() => showModal({ type: "success", title: "Import Berhasil!", message: data.message || "Nilai berhasil diimport." }), 300);
@@ -324,23 +350,19 @@ export const useInputNilai = () => {
         finally { setImporting(false); }
     };
 
-        // ====== RETURN ======
+    // ====== RETURN ======
     return {
-        // State
         jenisPenilaianAktif, statusPTS, statusPAS, loading,
         isReadOnly, readOnlyReason,
         mapelList, kelompokList, komponenList,
         selectedMapel, selectedKelompok,
         siswaList, filteredSiswa, searchQuery, dataLoading,
-        statusKategori, bobotSudahDiatur, konfigurasiBelumLengkap,
+        statusKategori, bobotSudahDiatur, kategoriBelumLengkap, konfigurasiBelumLengkap, celahAktif,
         modal, showDetail, detailClosing, selectedSiswa,
         showEdit, editClosing, editingSiswa, editingNilai, editingErrors, saving,
         showImportModal, importClosing, importFile, importing, downloadingTemplate,
         importFileInputRef,
-        // Actions
-        setSelectedMapel,
-        setSelectedKelompok, 
-        setSearchQuery,
+        setSelectedMapel, setSelectedKelompok, setSearchQuery,
         showModal, closeModal,
         handleDetail, closeDetail, handleEdit, closeEdit,
         handleNilaiChange, handleNilaiBlur,

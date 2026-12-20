@@ -3,6 +3,7 @@
  * Fungsi: Generate template Excel untuk input nilai GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
+ * Update: 20 Des 2026 - Tambah worksheet protection agar kolom identitas terkunci
  */
 
 const ExcelJS = require('exceljs');
@@ -40,6 +41,7 @@ const buildDataSheet = (wb, { headers, siswaRows, komponenUntukTemplate, existin
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         cell.border = thinBorder;
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colIdx < 4 ? colors.primaryDark : colors.primary } };
+        cell.protection = { locked: true }; // ✅ Header terkunci
     });
 
     siswaRows.forEach((siswa, index) => {
@@ -56,7 +58,7 @@ const buildDataSheet = (wb, { headers, siswaRows, komponenUntukTemplate, existin
             cell.alignment = { vertical: 'middle', horizontal: colIdx === 3 ? 'left' : 'center' };
             cell.border = thinBorder;
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isEvenRow ? colors.lightOrange : colors.white } };
-            cell.protection = { locked: true };
+            cell.protection = { locked: true }; // ✅ Kolom identitas terkunci
         });
 
         komponenUntukTemplate.forEach((komp, kompIdx) => {
@@ -74,6 +76,7 @@ const buildDataSheet = (wb, { headers, siswaRows, komponenUntukTemplate, existin
                 error: 'Nilai harus bilangan bulat 0–100.',
                 showInputMessage: false,
             };
+            cell.protection = { locked: false }; // ✅ Kolom nilai BISA diedit
         });
     });
 
@@ -89,6 +92,22 @@ const buildDataSheet = (wb, { headers, siswaRows, komponenUntukTemplate, existin
     }
 
     worksheet.columns = [{ width: 6 }, { width: 15 }, { width: 15 }, { width: 30 }, ...komponenUntukTemplate.map(() => ({ width: 12 }))];
+
+    // ✅ TAMBAH: Aktifkan worksheet protection agar cell.protection berfungsi
+    worksheet.protect('ERapor2026', {
+        selectLockedCells: true,
+        selectUnlockedCells: true,
+        formatCells: false,
+        formatColumns: false,
+        formatRows: false,
+        insertColumns: false,
+        insertRows: false,
+        deleteColumns: false,
+        deleteRows: false,
+        sort: false,
+        autoFilter: false,
+        pivotTables: false,
+    });
 };
 
 // Build sheet panduan

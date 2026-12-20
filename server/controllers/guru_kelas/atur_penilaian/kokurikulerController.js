@@ -291,14 +291,14 @@ exports.saveBatchKategoriKokurikuler = async (req, res) => {
 
         // 3. Cek Overlap dalam Batch
         for (let i = 0; i < validatedGrades.length; i++) {
-            for (let j = i + 1; j < validatedGrades.length; j++) {
-                const a = validatedGrades[i];
-                const b = validatedGrades[j];
-                if (a.min <= b.max && a.max >= b.min) {
-                    throw new Error(`Overlap antara baris ${i + 1} dan ${j + 1}.`);
-                }
-            }
+    for (let j = i + 1; j < validatedGrades.length; j++) {
+        const a = validatedGrades[i];
+        const b = validatedGrades[j];
+        if (a.min <= b.max && a.max >= b.min) {
+            throw new Error(`Rentang nilai pada baris ${i + 1} (${a.min}-${a.max}) dan baris ${j + 1} (${b.min}-${b.max}) saling tumpang tindih. Pastikan setiap nilai hanya masuk ke satu kategori.`);
         }
+    }
+}
 
         // 4. Hapus Data Lama (Batch Delete)
         await connection.execute(

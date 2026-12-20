@@ -3,6 +3,7 @@
  * Fungsi: Controller input nilai GBS (tipis, delegasi ke model + helper Excel).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
+ * Update: 20 Des 2026 - Tambah validasi konfigurasi di downloadTemplate + info konfigurasi di getNilai
  */
 
 const db = require('../../../config/db');
@@ -23,14 +24,6 @@ const getContext = (req) => ({
     statusPAS: req.penilaianContext?.status_pas,
 });
 
-// Cek bobotSudahDiatur: PTS = auto 100%, PAS = cek DB
-const hitungBobotSudahDiatur = async (jenisAktif, mapelId, semesterId, kelasId) => {
-    if (jenisAktif === 'PTS') return true;
-    const bobotMap = await model.getBobotLengkap(mapelId, semesterId, kelasId);
-    const total = [...bobotMap.values()].reduce((sum, b) => sum + b, 0);
-    return Math.abs(total - 100) < 0.01;
-};
-
 // Ambil celah kategori sesuai jenis (untuk error message)
 const ambilCelahKategori = (statusCheck, jenis) => {
     if (jenis === 'PTS') return statusCheck.kategori?.pts?.celah || statusCheck.kategori?.celah || [];
@@ -39,7 +32,7 @@ const ambilCelahKategori = (statusCheck, jenis) => {
 
 // ====== CONTROLLERS ======
 
-// GET /nilai/:mapelId/:kelasId — daftar siswa + nilai + rapor
+// GET /nilai/:mapelId/:kelasId — daftar siswa + nilai + rapor + konfigurasi
 exports.getNilaiByMapelAndKelas = async (req, res) => {
     try {
         const { mapelId, kelasId } = req.params;
@@ -65,14 +58,18 @@ exports.getNilaiByMapelAndKelas = async (req, res) => {
         const namaMapel = mapelRows[0]?.nama_mapel || 'Mata Pelajaran';
 
         if (siswaRows.length === 0) {
+            // ✅ TAMBAH: Cek status konfigurasi meskipun siswa kosong
+            const statusCheck = await model.cekStatusKonfigurasi(mapelIdNum, kelasIdNum, semesterId, jenisAktif || 'PTS');
             return res.json({
                 success: true,
                 kelas: kelasIdNum,
+                nama_kelas: kelasNama,
                 nama_mapel: namaMapel,
                 komponen: komponenList,
                 siswaList: [],
                 jenis_penilaian_aktif: jenisAktif,
                 semester: ta.semester,
+                statusKonfigurasi: statusCheck,  // ✅ TAMBAH
             });
         }
 
@@ -95,7 +92,8 @@ exports.getNilaiByMapelAndKelas = async (req, res) => {
             else if (r.jenis_penilaian === 'PAS') raporPASMap.set(r.siswa_id, data);
         });
 
-        const bobotSudahDiatur = await hitungBobotSudahDiatur(jenisAktif, mapelIdNum, semesterId, kelasIdNum);
+        // ✅ TAMBAH: Cek status konfigurasi lengkap (bobot + kategori)
+        const statusCheck = await model.cekStatusKonfigurasi(mapelIdNum, kelasIdNum, semesterId, jenisAktif || 'PTS');
 
         const siswaList = siswaRows.map((s) => {
             const nilai = nilaiMap[s.id_siswa] || {};
@@ -112,12 +110,13 @@ exports.getNilaiByMapelAndKelas = async (req, res) => {
         return res.json({
             success: true,
             kelas: kelasIdNum,
+            nama_kelas: kelasNama,  // ✅ TAMBAH: nama kelas (bukan cuma ID)
             nama_mapel: namaMapel,
-            bobotSudahDiatur,
             komponen: komponenList,
             siswaList,
             jenis_penilaian_aktif: jenisAktif,
             semester: ta.semester,
+            statusKonfigurasi: statusCheck,  // ✅ TAMBAH: info lengkap bobot + kategori
         });
     } catch (err) {
         console.error('Error getNilaiByMapelAndKelas:', err);
@@ -204,23 +203,24 @@ exports.simpanNilaiKomponenBanyak = async (req, res) => {
             const komponenRows = await model.getKomponenPenilaian();
             const nilaiRapor = model.hitungRapor(nilaiFromDB, finalBobotMap, komponenRows, jenis);
 
-let deskripsi = '';
-if (nilaiRapor !== null) {
-    const katRows = await model.getKategoriUntukDeskripsi(mapelIdNum, semesterId, kelasIdNum, jenis);
-    deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
-}
+            // ✅ RAPIKAN INDENTASI
+            let deskripsi = '';
+            if (nilaiRapor !== null) {
+                const katRows = await model.getKategoriUntukDeskripsi(mapelIdNum, semesterId, kelasIdNum, jenis);
+                deskripsi = model.cariDeskripsi(nilaiRapor, katRows);
+            }
 
-await model.upsertRapor(connection, {
-    siswaId: siswaIdNum,
-    mapelId: mapelIdNum,
-    kelasId: kelasIdNum,
-    semesterId,
-    semester,
-    jenis,
-    nilaiRapor,  
-    deskripsi,  
-    userId,
-});
+            await model.upsertRapor(connection, {
+                siswaId: siswaIdNum,
+                mapelId: mapelIdNum,
+                kelasId: kelasIdNum,
+                semesterId,
+                semester,
+                jenis,
+                nilaiRapor,
+                deskripsi,
+                userId,
+            });
 
             await connection.commit();
 
@@ -244,7 +244,7 @@ await model.upsertRapor(connection, {
 exports.downloadTemplateNilaiGBS = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelas_id: kelasId } = req.query;
-        const { userId, semesterId, indukId } = getContext(req);
+        const { userId, semesterId, indukId, jenis } = getContext(req);
         const mapelIdNum = Number(mapelId);
         const kelasIdNum = Number(kelasId);
 
@@ -255,6 +255,17 @@ exports.downloadTemplateNilaiGBS = async (req, res) => {
 
         const hasAccess = await model.validateAkses(userId, mapelIdNum, kelasIdNum, semesterId);
         if (!hasAccess) return res.status(403).json({ success: false, message: 'Akses ditolak.' });
+
+        // ✅ TAMBAH: Validasi konfigurasi sebelum download template (seragam dengan GK)
+        const statusCheck = await model.cekStatusKonfigurasi(mapelIdNum, kelasIdNum, semesterId, jenis);
+        if (!statusCheck.configured) {
+            const celah = ambilCelahKategori(statusCheck, jenis);
+            return res.status(400).json({
+                success: false,
+                message: `Konfigurasi ${jenis} Belum Lengkap. Bobot: ${statusCheck.bobot.total}%, Celah: ${celah.join(", ")}`,
+                code: 'KONFIGURASI_BELUM_LENGKAP',
+            });
+        }
 
         const komponenList = await model.getKomponenPenilaian();
         const { komponen: komponenUntukTemplate, jenis: jenisPenilaian } = filterKomponenPerPeriode(komponenList, ta.status_pts || 'nonaktif', ta.status_pas || 'nonaktif');

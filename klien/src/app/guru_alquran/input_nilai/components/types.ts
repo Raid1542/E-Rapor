@@ -3,6 +3,7 @@
  * Fungsi: Konstanta, tipe data, dan helper functions untuk Input Nilai Al-Qur'an.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 11 Desember 2026
+ * Update: 20 Des 2026 - Update StatusKategori + buildKonfigurasiWarningMessage (seragam GK/GBS)
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-al-quran`;
@@ -18,12 +19,18 @@ export interface SiswaNilai {
     nilai: Record<number, number | null>;
 }
 
+// ✅ UPDATE: Support struktur kategori PTS/PAS terpisah + periode_aktif
 export interface StatusKategori {
     configured: boolean;
     bobot: { total: number; status: "lengkap" | "belum_100" | "error" };
-    kategori: { covered: boolean; celah: string[] };
+    kategori: {
+        pts?: { covered: boolean; celah: string[] };
+        pas?: { covered: boolean; celah: string[] };
+        covered?: boolean; celah?: string[];
+    };
     jenis_penilaian?: string;
     message?: string;
+    periode_aktif?: string;
 }
 
 export const roundNilai = (v: number | null | undefined): number | null => {
@@ -50,15 +57,26 @@ export const validateNilai = (nilai: number | null): string | null => {
     return null;
 };
 
+// ✅ UPDATE: Versi tegas (seragam dengan GK/GBS)
 export const buildKonfigurasiWarningMessage = (status: StatusKategori): string => {
     const masalah: string[] = [];
+    const jenis = status.jenis_penilaian || status.periode_aktif || "PTS";
+
     if (status.bobot.status !== "lengkap") {
-        masalah.push(`• Bobot komponen belum 100% (saat ini: ${status.bobot.total}%)\n  Silakan atur di menu "Atur Penilaian" > "Bobot"`);
+        masalah.push(`• Pembobotan belum 100% (saat ini: ${status.bobot.total}%)\n  ⚙️ Atur di: "Atur Penilaian" > "Bobot"`);
     }
-    if (!status.kategori.covered) {
-        masalah.push(`• Kategori nilai rapor belum lengkap\n  Celah rentang: ${status.kategori.celah.join(", ")}\n  Silakan atur di menu "Atur Penilaian" > "Kategori"`);
+
+    const katData = status.kategori;
+    let isCovered = false, celah: string[] = [];
+    if (jenis === "PTS" && katData.pts) { isCovered = katData.pts.covered; celah = katData.pts.celah; }
+    else if (jenis === "PAS" && katData.pas) { isCovered = katData.pas.covered; celah = katData.pas.celah; }
+    else if (katData.covered !== undefined) { isCovered = katData.covered; celah = katData.celah || []; }
+
+    if (!isCovered) {
+        masalah.push(`• Kategori rapor belum lengkap (rentang ${celah.join(", ")} belum diatur)\n  ⚙️ Atur di: "Atur Penilaian" > "Kategori"`);
     }
-    return `Konfigurasi Penilaian Belum Lengkap\n\nMasalah yang ditemukan:\n${masalah.join("\n\n")}\n\nSolusi:\n1. Buka menu "Atur Penilaian"\n2. Atur bobot komponen agar total 100%\n3. Atur kategori nilai rapor agar rentang 0-100 tercover\n4. Setelah selesai, Anda dapat menginput nilai siswa`;
+
+    return `🔒 Input Nilai BELUM Bisa Dilakukan\n\nNilai terkunci karena konfigurasi belum lengkap:\n\n${masalah.join("\n\n")}\n\n✅ Setelah semua dilengkapi, tombol input akan terbuka otomatis.`;
 };
 
 export const isKomponenAktif = (nama: string, jenis: "PTS" | "PAS" | null): boolean => {

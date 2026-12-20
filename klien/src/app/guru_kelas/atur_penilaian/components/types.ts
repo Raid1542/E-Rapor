@@ -3,6 +3,7 @@
  * Fungsi: Konstanta, tipe data, dan helper untuk Atur Penilaian GK.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 16 Desember 2026
+ * Update: 20 Des 2026 - Tambah deteksi overlap di Kokurikuler & Deskripsi
  */
 
 export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-kelas`;
@@ -36,6 +37,7 @@ export const parseBackendError = async (res: Response): Promise<{ message: strin
 
 export const hasOverLimit = (deskripsi: string, max: number): boolean => (deskripsi || "").trim().length > max;
 
+// ====== VALIDASI AKADEMIK (Integer 0-100) ======
 export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: boolean; errors: string[] } => {
     const errors: string[] = [];
     if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
@@ -49,19 +51,34 @@ export const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: bool
         if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
         else if (k.deskripsi.trim().length > MAX_CHAR.akademik) errors.push(`Baris ${i + 1}: Deskripsi maksimal ${MAX_CHAR.akademik} karakter.`);
     });
+    
+    // ✅ Deteksi overlap (integer)
     const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
-    const covered = new Set<number>();
-    let hasOverlap = false;
-    sorted.forEach((k) => {
+    const covered = new Map<number, number>();
+    const overlapDetails: string[] = [];
+    
+    sorted.forEach((k, idx) => {
         for (let i = Math.floor(k.min_nilai); i <= Math.floor(k.max_nilai); i++) {
-            if (covered.has(i)) hasOverlap = true;
-            covered.add(i);
+            if (covered.has(i)) {
+                const firstRow = covered.get(i)! + 1;
+                const secondRow = idx + 1;
+                overlapDetails.push(`Angka ${i} ada di baris ${firstRow} dan baris ${secondRow}`);
+            } else {
+                covered.set(i, idx);
+            }
         }
     });
-    if (hasOverlap) errors.push("Ada overlap pada range nilai.");
+    
+    if (overlapDetails.length > 0) {
+        const contoh = overlapDetails.slice(0, 3).join("\n");
+        const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+        errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}\n\nPastikan setiap angka hanya masuk ke satu kategori.`);
+    }
+    
     return { valid: errors.length === 0, errors };
 };
 
+// ====== VALIDASI KOKURIKULER (Integer 0-100 + Grade) ======
 export const validateBatchKokurikuler = (batch: BatchKokurikulerItem[]): { valid: boolean; errors: string[] } => {
     const errors: string[] = [];
     const validGrades = ["A", "B", "C", "D", "E"];
@@ -80,9 +97,34 @@ export const validateBatchKokurikuler = (batch: BatchKokurikulerItem[]): { valid
     const gradeValues = batch.map(b => b.grade.toUpperCase());
     const duplicates = gradeValues.filter((g, i) => gradeValues.indexOf(g) !== i);
     if (duplicates.length > 0) errors.push(`Grade duplikat: ${[...new Set(duplicates)].join(", ")}`);
+    
+    // ✅ TAMBAH: Deteksi overlap (integer)
+    const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+    const covered = new Map<number, number>();
+    const overlapDetails: string[] = [];
+    
+    sorted.forEach((k, idx) => {
+        for (let i = Math.floor(k.min_nilai); i <= Math.floor(k.max_nilai); i++) {
+            if (covered.has(i)) {
+                const firstRow = covered.get(i)! + 1;
+                const secondRow = idx + 1;
+                overlapDetails.push(`Angka ${i} ada di baris ${firstRow} dan baris ${secondRow}`);
+            } else {
+                covered.set(i, idx);
+            }
+        }
+    });
+    
+    if (overlapDetails.length > 0) {
+        const contoh = overlapDetails.slice(0, 3).join("\n");
+        const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+        errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}\n\nPastikan setiap angka hanya masuk ke satu kategori.`);
+    }
+    
     return { valid: errors.length === 0, errors };
 };
 
+// ====== VALIDASI DESKRIPSI RAPOR PTS (Desimal 0.00-100.00) ======
 export const validateBatchDeskripsi = (batch: BatchDeskripsiItem[]): { valid: boolean; errors: string[] } => {
     const errors: string[] = [];
     if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
@@ -95,9 +137,31 @@ export const validateBatchDeskripsi = (batch: BatchDeskripsiItem[]): { valid: bo
         if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
         else if (k.deskripsi.trim().length > MAX_CHAR.deskripsi) errors.push(`Baris ${i + 1}: Deskripsi maksimal ${MAX_CHAR.deskripsi} karakter.`);
     });
+    
+    // ✅ TAMBAH: Deteksi overlap (desimal — pakai logika interval, bukan per-angka)
+    const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+    const overlapDetails: string[] = [];
+    
+    for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 1; j < sorted.length; j++) {
+            const a = sorted[i];
+            const b = sorted[j];
+            if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
+                overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+            }
+        }
+    }
+    
+    if (overlapDetails.length > 0) {
+        const contoh = overlapDetails.slice(0, 3).join("\n");
+        const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+        errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}\n\nPastikan setiap nilai hanya masuk ke satu kategori.`);
+    }
+    
     return { valid: errors.length === 0, errors };
 };
 
+// ====== CEK PERUBAHAN ======
 export const hasBatchChanges = (current: any[], original: any[]): boolean => {
     if (original.length === 0) return true;
     if (current.length !== original.length) return true;
@@ -112,6 +176,7 @@ export const hasBatchChanges = (current: any[], original: any[]): boolean => {
     return false;
 };
 
+// ====== ERROR PER BARIS ======
 export const getRowErrors = (k: BatchKategoriItem): string[] => {
     const errors: string[] = [];
     if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push("Nilai tidak valid");

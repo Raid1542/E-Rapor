@@ -147,14 +147,14 @@ exports.saveBatchDeskripsiRataRata = async (req, res) => {
 
         // 2. Cek Overlap Antar Data Baru
         for (let i = 0; i < validatedCats.length; i++) {
-            for (let j = i + 1; j < validatedCats.length; j++) {
-                const a = validatedCats[i];
-                const b = validatedCats[j];
-                if (a.min <= b.max && a.max >= b.min) {
-                    throw new Error(`Overlap antara baris ${i + 1} dan ${j + 1}.`);
-                }
-            }
+    for (let j = i + 1; j < validatedCats.length; j++) {
+        const a = validatedCats[i];
+        const b = validatedCats[j];
+        if (a.min <= b.max && a.max >= b.min) {
+            throw new Error(`Rentang nilai pada baris ${i + 1} (${a.min}-${a.max}) dan baris ${j + 1} (${b.min}-${b.max}) saling tumpang tindih. Pastikan setiap nilai hanya masuk ke satu kategori.`);
         }
+    }
+}
 
         // 3. Hapus Data Lama (Batch Delete)
         await connection.execute(
