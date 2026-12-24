@@ -5,7 +5,7 @@
  * Tanggal: 10 Juli 2026
  */
 
-const db = require('../../config/db');
+const db = require("../../config/db");
 
 /**
  * GET /kelas-saya - Ambil data kelas yang diampu guru (1 kelas per guru).
@@ -27,13 +27,14 @@ exports.getKelasSaya = async (req, res) => {
         AND sk.id_tahun_ajaran_induk = ?
         WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?
         GROUP BY k.id_kelas, k.nama_kelas`,
-            [idInduk, userId, semesterId]
+            [idInduk, userId, semesterId],
         );
 
         if (rows.length === 0) {
             return res.status(404).json({
                 success: false,
-                message: 'Anda belum ditugaskan sebagai guru kelas pada tahun ajaran ini.'
+                message:
+                    "Anda belum ditugaskan sebagai guru kelas pada tahun ajaran ini.",
             });
         }
 
@@ -42,14 +43,14 @@ exports.getKelasSaya = async (req, res) => {
             data: {
                 id_kelas: rows[0].id_kelas,
                 nama_kelas: rows[0].nama_kelas,
-                jumlah_siswa: rows[0].jumlah_siswa || 0
-            }
+                jumlah_siswa: rows[0].jumlah_siswa || 0,
+            },
         });
     } catch (err) {
-        console.error('Error getKelasSaya:', err);
+        console.error("Error getKelasSaya:", err);
         res.status(500).json({
             success: false,
-            message: 'Gagal mengambil data kelas'
+            message: "Gagal mengambil data kelas",
         });
     }
 };
@@ -66,7 +67,7 @@ exports.getSiswaByKelas = async (req, res) => {
         if (!idInduk || !semesterId) {
             return res.status(400).json({
                 success: false,
-                message: 'Data tahun ajaran tidak lengkap'
+                message: "Data tahun ajaran tidak lengkap",
             });
         }
 
@@ -76,13 +77,14 @@ exports.getSiswaByKelas = async (req, res) => {
         FROM guru_kelas gk
         JOIN kelas k ON gk.kelas_id = k.id_kelas
         WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
-            [userId, semesterId]
+            [userId, semesterId],
         );
 
         if (guruKelasRows.length === 0) {
             return res.status(404).json({
                 success: false,
-                message: 'Anda tidak memiliki kelas yang diampu pada semester ini.'
+                message:
+                    "Anda tidak memiliki kelas yang diampu pada semester ini.",
             });
         }
 
@@ -96,24 +98,28 @@ exports.getSiswaByKelas = async (req, res) => {
         s.tempat_lahir, s.tanggal_lahir, s.jenis_kelamin, s.status,
         ? AS kelas,
         ? AS fase
-        FROM siswa s
-        JOIN siswa_kelas sk ON s.id_siswa = sk.siswa_id
-        WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ? 
-        ORDER BY s.nama_lengkap`,
-            [nama_kelas, fase, kelas_id, idInduk]
+    FROM siswa s
+    JOIN siswa_kelas sk ON s.id_siswa = sk.siswa_id
+    WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ? 
+    AND s.status = 'aktif'
+    ORDER BY s.nama_lengkap`,
+            [nama_kelas, fase, kelas_id, idInduk],
         );
 
         res.json({
             success: true,
             kelas_nama: nama_kelas,
-            data: siswaRows.map(row => ({
+            data: siswaRows.map((row) => ({
                 ...row,
-                statusSiswa: row.status || 'aktif'
-            }))
+                statusSiswa: row.status || "aktif",
+            })),
         });
     } catch (err) {
-        console.error('Error getSiswaByKelas:', err);
-        res.status(500).json({ success: false, message: 'Gagal mengambil data siswa' });
+        console.error("Error getSiswaByKelas:", err);
+        res.status(500).json({
+            success: false,
+            message: "Gagal mengambil data siswa",
+        });
     }
 };
 
@@ -130,7 +136,7 @@ exports.getProgressPenilaian = async (req, res) => {
         const [guruKelasRows] = await db.execute(
             `SELECT gk.kelas_id FROM guru_kelas gk 
         WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
-            [userId, semesterId]
+            [userId, semesterId],
         );
 
         if (guruKelasRows.length === 0) {
@@ -142,26 +148,26 @@ exports.getProgressPenilaian = async (req, res) => {
         // Ambil info semester
         const [semesterInfo] = await db.execute(
             `SELECT semester, status_pts, status_pas FROM tahun_ajaran WHERE id_tahun_ajaran = ?`,
-            [semesterId]
+            [semesterId],
         );
 
-        const semesterAktif = semesterInfo[0]?.semester || 'Ganjil';
-        const statusPts = semesterInfo[0]?.status_pts || 'nonaktif';
-        const statusPas = semesterInfo[0]?.status_pas || 'nonaktif';
+        const semesterAktif = semesterInfo[0]?.semester || "Ganjil";
+        const statusPts = semesterInfo[0]?.status_pts || "nonaktif";
+        const statusPas = semesterInfo[0]?.status_pas || "nonaktif";
 
         // Tentukan jenis penilaian aktif
         let jenisPenilaianAktif = null;
-        if (statusPts === 'aktif') {
-            jenisPenilaianAktif = 'PTS';
-        } else if (statusPas === 'aktif') {
-            jenisPenilaianAktif = 'PAS';
+        if (statusPts === "aktif") {
+            jenisPenilaianAktif = "PTS";
+        } else if (statusPas === "aktif") {
+            jenisPenilaianAktif = "PAS";
         }
 
         if (!jenisPenilaianAktif) {
             return res.json({
                 success: true,
                 data: [],
-                message: 'Belum ada periode penilaian yang aktif'
+                message: "Belum ada periode penilaian yang aktif",
             });
         }
 
@@ -191,29 +197,39 @@ exports.getProgressPenilaian = async (req, res) => {
         )
         ORDER BY mp.id_mata_pelajaran ASC`,
             [
-                kelasId, idInduk,
-                semesterId, semesterAktif, jenisPenilaianAktif,
-                kelasId, idInduk,
-                kelasId, semesterId
-            ]
+                kelasId,
+                idInduk,
+                semesterId,
+                semesterAktif,
+                jenisPenilaianAktif,
+                kelasId,
+                idInduk,
+                kelasId,
+                semesterId,
+            ],
         );
 
-        const data = progressRows.map(row => ({
+        const data = progressRows.map((row) => ({
             mata_pelajaran: row.nama_mapel,
             kode_mapel: row.kode_mapel,
             total_siswa: parseInt(row.total_siswa) || 0,
             sudah_dinilai: parseInt(row.sudah_dinilai) || 0,
-            belum_dinilai: (parseInt(row.total_siswa) || 0) - (parseInt(row.sudah_dinilai) || 0),
-            jenis: row.jenis
+            belum_dinilai:
+                (parseInt(row.total_siswa) || 0) -
+                (parseInt(row.sudah_dinilai) || 0),
+            jenis: row.jenis,
         }));
 
         res.json({
             success: true,
             data,
-            jenis_penilaian: jenisPenilaianAktif
+            jenis_penilaian: jenisPenilaianAktif,
         });
     } catch (err) {
-        console.error('Error getProgressPenilaian:', err);
-        res.status(500).json({ success: false, message: 'Gagal mengambil progress penilaian' });
+        console.error("Error getProgressPenilaian:", err);
+        res.status(500).json({
+            success: false,
+            message: "Gagal mengambil progress penilaian",
+        });
     }
 };

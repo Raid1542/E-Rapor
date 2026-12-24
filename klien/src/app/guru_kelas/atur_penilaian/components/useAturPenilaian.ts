@@ -1,39 +1,38 @@
 /**
  * Nama File: useAturPenilaian.ts
  * Fungsi: Custom hook untuk semua logic Atur Penilaian GK.
- *         Memisahkan business logic dari UI component.
+ *         FIX: contentKey di-increment di AKHIR fetch (bukan awal), agar
+ *         animasi fade-in + row-in terjadi pada DATA (bukan spinner).
+ *         Ini membuat animasi "ganti mapel/aspek" SAMA dengan "pertama muncul".
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
-    API,
-    getHeaders,
-    parseBackendError,
-    validateBatchKategori,
-    validateBatchKokurikuler,
-    validateBatchDeskripsi,
-    hasBatchChanges,
-    MapelItem,
-    AspekItem,
-    KomponenPenilaian,
-    KategoriItem,
-    KategoriKokurikulerItem,
-    KategoriDeskripsiItem,
-    BobotItem,
-    CoverageInfo,
-    CoverageAspekInfo,
-    BatchKategoriItem,
-    BatchKokurikulerItem,
-    BatchDeskripsiItem,
-} from "../components/types";
-import { ModalConfig } from "../components/notif_modal";
+    MapelItem, AspekItem, KomponenPenilaian,
+    KategoriItem, KategoriKokurikulerItem, KategoriDeskripsiItem, BobotItem,
+    CoverageInfo, CoverageAspekInfo,
+    BatchKategoriItem, BatchKokurikulerItem, BatchDeskripsiItem,
+} from "./types";
+import type { ModalConfig } from "./notif_modal";
+
+const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-kelas`;
 
 type TabType = "kategori" | "kokurikuler" | "deskripsi" | "bobot";
 type StatusType = "aktif" | "nonaktif" | "selesai";
 type JenisType = "PTS" | "PAS" | null;
+
+const getHeaders = () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+};
+
+const parseBackendError = async (res: Response): Promise<{ message: string }> => {
+    try { const data = await res.json(); return { message: data.message || "Terjadi kesalahan" }; }
+    catch { return { message: "Gagal memproses response dari server" }; }
+};
 
 export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const router = useRouter();
@@ -47,6 +46,7 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const isPeriodNotOpen = statusPTS === "nonaktif" && statusPAS === "nonaktif";
     const isPeriodLocked = (jenisPenilaianAktif === "PTS" && statusPTS === "selesai") || (jenisPenilaianAktif === "PAS" && statusPAS === "selesai");
     const isReadOnly = isPeriodNotOpen || isPeriodLocked;
+    const isPeriodLockedFlag = isPeriodLocked;
 
     // ====== STATE: Tab & Data ======
     const [activeTab, setActiveTab] = useState<TabType>("kategori");
@@ -55,6 +55,8 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const [komponenList, setKomponenList] = useState<KomponenPenilaian[]>([]);
     const [selectedMapel, setSelectedMapel] = useState<number | null>(null);
     const [selectedAspek, setSelectedAspek] = useState<number | null>(null);
+    // ✅ Pemicu animasi — di-increment di AKHIR fetch (bukan awal)
+    const [contentKey, setContentKey] = useState(0);
 
     // ====== STATE: Kategori Akademik ======
     const [kategoriList, setKategoriList] = useState<KategoriItem[]>([]);
@@ -161,7 +163,10 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             })));
             setCoverageInfo(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally { setKategoriLoading(false); }
+        finally {
+            setKategoriLoading(false);
+            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap (bukan saat loading)
+        }
     }, [selectedMapel, jenisPenilaianAktif, showModal]);
 
     useEffect(() => { if (activeTab === "kategori") fetchKategori(); }, [activeTab, fetchKategori]);
@@ -182,10 +187,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             setKategoriKokurikulerList(allKategori.filter((k: KategoriKokurikulerItem) => k.id_aspek_kokurikuler === selectedAspek));
             setCoverageKokurikuler(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally { setKokurikulerLoading(false); }
+        finally {
+            setKokurikulerLoading(false);
+            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
+        }
     }, [selectedAspek, jenisPenilaianAktif, showModal]);
 
-    // Auto-select Mutabaah saat PTS
     useEffect(() => {
         if (jenisPenilaianAktif === "PTS" && aspekList.length > 0) {
             const mutabaah = aspekList.find(a => a.kode === "MUTABAAH_YAUMIYAH");
@@ -210,7 +217,10 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             })));
             setCoverageDeskripsi(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally { setDeskripsiLoading(false); }
+        finally {
+            setDeskripsiLoading(false);
+            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
+        }
     }, [showModal]);
 
     useEffect(() => { if (activeTab === "deskripsi") fetchDeskripsi(); }, [activeTab, fetchDeskripsi]);
@@ -232,7 +242,10 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
                     : list;
                 setBobotList(finalList);
             } catch (err: any) { showModal({ type: "network", title: "Koneksi Gagal", message: err.message }); }
-            finally { setBobotLoading(false); }
+            finally {
+                setBobotLoading(false);
+                setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
+            }
         };
         fetchBobot();
     }, [activeTab, selectedMapel, jenisPenilaianAktif, komponenList, showModal]);
@@ -245,6 +258,8 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
         setKategoriDeskripsiList([]); setCoverageDeskripsi(null);
         setBobotList([]);
         setActiveTab(tab);
+        // ✅ Increment DIHAPUS di sini — biarkan fetch di akhir yang memicu animasi
+        //    (supaya animasi terjadi pada DATA, bukan pada loading/guard)
     };
 
     // ====== HANDLER: Akademik ======
@@ -259,9 +274,41 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const updateRow = (index: number, field: keyof BatchKategoriItem, value: any) => setEditKategori((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
 
     const openConfirmSave = () => {
-        const v = validateBatchKategori(editKategori);
+        const validateBatch = (batch: BatchKategoriItem[]) => {
+            const errors: string[] = [];
+            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+            batch.forEach((k, i) => {
+                if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
+                else {
+                    if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
+                    if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Range minimal 3 poin.`);
+                }
+                if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
+            });
+            const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+            const overlapDetails: string[] = [];
+            for (let i = 0; i < sorted.length; i++) {
+                for (let j = i + 1; j < sorted.length; j++) {
+                    const a = sorted[i];
+                    const b = sorted[j];
+                    if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                    }
+                }
+            }
+            if (overlapDetails.length > 0) {
+                const contoh = overlapDetails.slice(0, 3).join("\n");
+                const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+                errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}`);
+            }
+            return { valid: errors.length === 0, errors };
+        };
+        const v = validateBatch(editKategori);
         if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
-        if (!hasBatchChanges(editKategori, originalKategori)) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama dengan sebelumnya." }); return; }
+        const hasChanges = originalKategori.length === 0 || editKategori.length !== originalKategori.length ||
+            editKategori.some((k, i) => k.min_nilai !== originalKategori[i].min_nilai || k.max_nilai !== originalKategori[i].max_nilai || k.deskripsi.trim() !== originalKategori[i].deskripsi.trim());
+        if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama dengan sebelumnya." }); return; }
         showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategori.length} kategori?`, onConfirm: executeSaveKategori });
     };
 
@@ -295,9 +342,46 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const updateKokurikulerRow = (index: number, field: keyof BatchKokurikulerItem, value: any) => setEditKategoriKokurikuler((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
 
     const openConfirmSaveKokurikuler = () => {
-        const v = validateBatchKokurikuler(editKategoriKokurikuler);
+        const validateBatch = (batch: BatchKokurikulerItem[]) => {
+            const errors: string[] = [];
+            const validGrades = ["A", "B", "C", "D", "E"];
+            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 grade."] };
+            batch.forEach((k, i) => {
+                if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
+                else {
+                    if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
+                    if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Range minimal 3 poin.`);
+                }
+                if (!k.grade || !validGrades.includes(k.grade.toUpperCase())) errors.push(`Baris ${i + 1}: Grade harus A-E.`);
+                if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
+            });
+            const gradeValues = batch.map(b => b.grade.toUpperCase());
+            const duplicates = gradeValues.filter((g, i) => gradeValues.indexOf(g) !== i);
+            if (duplicates.length > 0) errors.push(`Grade duplikat: ${[...new Set(duplicates)].join(", ")}`);
+            const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+            const overlapDetails: string[] = [];
+            for (let i = 0; i < sorted.length; i++) {
+                for (let j = i + 1; j < sorted.length; j++) {
+                    const a = sorted[i];
+                    const b = sorted[j];
+                    if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                    }
+                }
+            }
+            if (overlapDetails.length > 0) {
+                const contoh = overlapDetails.slice(0, 3).join("\n");
+                const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+                errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}`);
+            }
+            return { valid: errors.length === 0, errors };
+        };
+        const v = validateBatch(editKategoriKokurikuler);
         if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
-        if (!hasBatchChanges(editKategoriKokurikuler, originalKategoriKokurikuler)) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
+        const hasChanges = originalKategoriKokurikuler.length === 0 || editKategoriKokurikuler.length !== originalKategoriKokurikuler.length ||
+            editKategoriKokurikuler.some((k, i) => k.min_nilai !== originalKategoriKokurikuler[i].min_nilai || k.max_nilai !== originalKategoriKokurikuler[i].max_nilai || k.grade !== originalKategoriKokurikuler[i].grade || k.deskripsi.trim() !== originalKategoriKokurikuler[i].deskripsi.trim());
+        if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
         showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategoriKokurikuler.length} grade?`, onConfirm: executeSaveKokurikuler });
     };
 
@@ -330,9 +414,40 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const updateDeskripsiRow = (index: number, field: keyof BatchDeskripsiItem, value: any) => setEditKategoriDeskripsi((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
 
     const openConfirmSaveDeskripsi = () => {
-        const v = validateBatchDeskripsi(editKategoriDeskripsi);
+        const validateBatch = (batch: BatchDeskripsiItem[]) => {
+            const errors: string[] = [];
+            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+            batch.forEach((k, i) => {
+                if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
+                else {
+                    if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
+                }
+                if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
+            });
+            const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+            const overlapDetails: string[] = [];
+            for (let i = 0; i < sorted.length; i++) {
+                for (let j = i + 1; j < sorted.length; j++) {
+                    const a = sorted[i];
+                    const b = sorted[j];
+                    if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                    }
+                }
+            }
+            if (overlapDetails.length > 0) {
+                const contoh = overlapDetails.slice(0, 3).join("\n");
+                const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+                errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}`);
+            }
+            return { valid: errors.length === 0, errors };
+        };
+        const v = validateBatch(editKategoriDeskripsi);
         if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
-        if (!hasBatchChanges(editKategoriDeskripsi, originalKategoriDeskripsi)) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
+        const hasChanges = originalKategoriDeskripsi.length === 0 || editKategoriDeskripsi.length !== originalKategoriDeskripsi.length ||
+            editKategoriDeskripsi.some((k, i) => k.min_nilai !== originalKategoriDeskripsi[i].min_nilai || k.max_nilai !== originalKategoriDeskripsi[i].max_nilai || k.deskripsi.trim() !== originalKategoriDeskripsi[i].deskripsi.trim());
+        if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
         showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategoriDeskripsi.length} deskripsi?`, onConfirm: executeSaveDeskripsi });
     };
 
@@ -386,25 +501,18 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
 
     // ====== RETURN ======
     return {
-        // Periode
-        jenisPenilaianAktif, statusPTS, statusPAS, loading, isReadOnly, isPeriodLocked,
-        // Tab & Data
+        jenisPenilaianAktif, statusPTS, statusPAS, loading, isReadOnly, isPeriodLocked: isPeriodLockedFlag,
         activeTab, mapelList, aspekList, komponenList, selectedMapel, selectedAspek,
+        contentKey, // ✅ export untuk animasi
         setSelectedMapel, setSelectedAspek,
-        // Akademik
         kategoriList, kategoriLoading, coverageInfo,
-        // Kokurikuler
         kategoriKokurikulerList, kokurikulerLoading, coverageKokurikuler,
-        // Deskripsi
         kategoriDeskripsiList, deskripsiLoading, coverageDeskripsi,
-        // Bobot
         bobotList, bobotLoading, isSavingBobot, totalBobot, isBobotValid,
-        // Modal Edit
         showEdit, editClosing, editKategori, isSaving,
         showEditKokurikuler, editKokurikulerClosing, editKategoriKokurikuler, isSavingKokurikuler,
         showEditDeskripsi, editDeskripsiClosing, editKategoriDeskripsi, isSavingDeskripsi,
         selectedAspekName,
-        // Handlers
         handleTabChange,
         openEditAll, closeEdit, addRow, removeRow, updateRow, openConfirmSave,
         openEditKokurikuler, closeEditKokurikuler, addKokurikulerRow, removeKokurikulerRow, updateKokurikulerRow, openConfirmSaveKokurikuler,

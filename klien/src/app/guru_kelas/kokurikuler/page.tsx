@@ -5,7 +5,7 @@
 // Tanggal: 25 September 2025
 
 import { Metadata } from 'next';
-import KokurikulerClient from './components/kokurikuler_client';
+import KokurikulerClient from './kokurikuler_client';
 
 export const metadata: Metadata = {
     title: 'Kokurikuler',

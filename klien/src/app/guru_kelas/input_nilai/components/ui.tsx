@@ -1,13 +1,11 @@
 /**
  * Nama File: ui.tsx
- * Fungsi: GlobalStyles, NilaiBadge, helper sortKomponen.
+ * Fungsi: GlobalStyles & NilaiBadge — kembaran persis dari catatan wali.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
-
-import { roundNilai } from "./types";
 
 export const GlobalStyles = () => (
     <style jsx global>{`
@@ -35,34 +33,17 @@ export const GlobalStyles = () => (
     `}</style>
 );
 
+/**
+ * NilaiBadge — kembaran persis NilaiBadge dari input nilai GK.
+ */
 export const NilaiBadge = ({ nilai }: { nilai: number | null | undefined }) => {
-    const rounded = roundNilai(nilai);
-    if (rounded === null) return <span className="text-xs text-gray-400">—</span>;
-    const tone = rounded >= 80 ? "border-orange-200 bg-orange-50 text-orange-700"
-        : rounded >= 70 ? "border-amber-200 bg-amber-50 text-amber-700"
+    if (nilai === null || nilai === undefined) return <span className="text-xs text-gray-400">—</span>;
+    const tone = nilai >= 80 ? "border-orange-200 bg-orange-50 text-orange-700"
+        : nilai >= 70 ? "border-amber-200 bg-amber-50 text-amber-700"
         : "border-red-200 bg-red-50 text-red-600";
     return (
         <span className={`inline-block min-w-[44px] rounded-lg border px-2.5 py-1 text-center text-xs font-bold tabular-nums transition-all ${tone}`}>
-            {rounded}
+            {nilai}
         </span>
     );
-};
-
-export const sortKomponen = (list: any[]) => {
-    return [...list].sort((a, b) => {
-        const isUH_a = /^UH[\s\-_]*\d+$/i.test(a.nama_komponen);
-        const isUH_b = /^UH[\s\-_]*\d+$/i.test(b.nama_komponen);
-        const isPTS_a = /^PTS$/i.test(a.nama_komponen);
-        const isPTS_b = /^PTS$/i.test(b.nama_komponen);
-        if (isUH_a && isUH_b) {
-            const numA = parseInt(a.nama_komponen.match(/\d+/)?.[0] || "0");
-            const numB = parseInt(b.nama_komponen.match(/\d+/)?.[0] || "0");
-            return numA - numB;
-        }
-        if (isUH_a) return -1;
-        if (isUH_b) return 1;
-        if (isPTS_a && !isPTS_b) return -1;
-        if (!isPTS_a && isPTS_b) return 1;
-        return 0;
-    });
 };

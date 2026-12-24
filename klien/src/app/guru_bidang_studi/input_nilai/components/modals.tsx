@@ -262,7 +262,7 @@ export const ImportModal = ({ isOpen, closing, selectedMapel, selectedKelas, kel
                         </div>
                     )}
 
-                    <button onClick={onDownloadTemplate} disabled={downloadingTemplate} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
+                    <button onClick={onDownloadTemplate} disabled={downloadingTemplate} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
                         {downloadingTemplate ? (<><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Mengunduh Template...</>) : (<><Download size={16} />Download Template Excel</>)}
                     </button>
 

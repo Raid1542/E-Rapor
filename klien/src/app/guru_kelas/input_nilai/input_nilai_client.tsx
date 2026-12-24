@@ -1,9 +1,8 @@
 /**
  * Nama File: input_nilai_client.tsx
- * Fungsi: UI Input Nilai Guru Kelas.
+ * Fungsi: UI Input Nilai GK — SERAGAM PERSIS dengan catatan_wali_client.tsx.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
- * Update: 20 Des 2026 - Tambah banner peringatan konfigurasi
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -18,7 +17,7 @@ import { DetailModal, EditModal, ImportModal } from "./components/modals";
 import { GlobalStyles } from "./components/ui";
 import { useInputNilai } from "./components/useInputNilai";
 
-export default function InputNilaiGKClient() {
+export default function InputNilaiClient() {
     const { showSessionExpired, handleLogout } = useSession();
     const h = useInputNilai();
 
@@ -26,9 +25,7 @@ export default function InputNilaiGKClient() {
         <div className="min-h-screen bg-gray-50">
             <GlobalStyles />
             {h.modal && <NotifModal modal={h.modal} onClose={h.closeModal} />}
-            {showSessionExpired && (
-                <SessionExpiredModal onConfirm={handleLogout} />
-            )}
+            {showSessionExpired && <SessionExpiredModal onConfirm={handleLogout} />}
 
             <DetailModal
                 isOpen={h.showDetail}
@@ -39,7 +36,6 @@ export default function InputNilaiGKClient() {
                 statusPTS={h.statusPTS}
                 statusPAS={h.statusPAS}
                 isReadOnly={h.isReadOnly}
-                konfigurasiBelumLengkap={h.konfigurasiBelumLengkap}
                 onClose={h.closeDetail}
                 onEdit={h.handleEdit}
             />
@@ -62,17 +58,13 @@ export default function InputNilaiGKClient() {
             <ImportModal
                 isOpen={h.showImportModal}
                 closing={h.importClosing}
-                selectedMapel={h.selectedMapel}
-                mapelList={h.mapelList}
                 namaKelas={h.namaKelas}
+                namaMapel={h.selectedMapelData?.nama_mapel || ""}
                 jenisPenilaianAktif={h.jenisPenilaianAktif}
                 importFile={h.importFile}
                 importing={h.importing}
                 downloadingTemplate={h.downloadingTemplate}
-                onClose={() => {
-                    h.setImportManualClose(true);
-                    h.closeImport();
-                }}
+                onClose={() => { h.setImportManualClose(true); h.closeImport(); }}
                 onFileChange={h.handleImportFileChange}
                 onDownloadTemplate={h.handleDownloadTemplate}
                 onImport={h.executeImportNilai}
@@ -81,13 +73,8 @@ export default function InputNilaiGKClient() {
 
             <div className="p-3 sm:p-6">
                 <div className="mb-6 anim-fade-up">
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-                        Input Nilai{" "}
-                        <span className="text-orange-600">Guru Kelas</span>
-                    </h1>
-                    <p className="mt-1 text-sm text-gray-600">
-                        Kelola nilai komponen & rapor siswa per mata pelajaran
-                    </p>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Input Nilai <span className="text-orange-600">Guru Kelas</span></h1>
+                    <p className="mt-1 text-sm text-gray-600">Kelola nilai komponen & rapor siswa per mata pelajaran</p>
                 </div>
 
                 <FilterBar
@@ -101,108 +88,54 @@ export default function InputNilaiGKClient() {
                     onImportClick={h.openImportModal}
                     filteredSiswa={h.filteredSiswa}
                     siswaList={h.siswaList}
-                    selectedMapelData={h.selectedMapelData}
                 />
 
                 <div className="mb-6 space-y-3">
-                    {/* Periode terkunci / belum aktif */}
                     {h.isReadOnly && (
                         <div className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100">
-                                <Lock className="h-4 w-4 text-gray-500" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100"><Lock className="h-4 w-4 text-gray-500" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-gray-700">
-                                    {h.readOnlyReason === "locked"
-                                        ? "Periode Selesai"
-                                        : "Periode Belum Aktif"}
-                                </p>
-                                <p className="mt-0.5 text-xs text-gray-500">
-                                    {h.readOnlyReason === "locked"
-                                        ? "Data dikunci."
-                                        : "Hubungi admin."}
-                                </p>
+                                <p className="text-sm font-bold text-gray-700">{h.readOnlyReason === "locked" ? "Periode Selesai" : "Periode Belum Aktif"}</p>
+                                <p className="mt-0.5 text-xs text-gray-500">{h.readOnlyReason === "locked" ? "Data dikunci." : "Hubungi admin."}</p>
                             </div>
                         </div>
                     )}
 
-                    {/* Bobot belum diatur */}
                     {h.selectedMapelData?.bisa_input && !h.bobotSudahDiatur && (
                         <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100">
-                                <Lock className="h-4 w-4 text-amber-700" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100"><Lock className="h-4 w-4 text-amber-700" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-amber-800">
-                                    Input Nilai Belum Bisa Dilakukan
-                                </p>
-                                <p className="mt-1 text-xs text-amber-800/90">
-                                    Pembobotan belum 100% (saat ini{" "}
-                                    <strong>
-                                        {h.statusKategori?.bobot?.total ?? 0}%
-                                    </strong>
-                                    ). Lengkapi di{" "}
-                                    <strong>
-                                        Atur Penilaian → Bobot Akademik
-                                    </strong>
-                                    .
-                                </p>
+                                <p className="text-sm font-bold text-amber-800">Input Nilai Belum Bisa Dilakukan</p>
+                                <p className="mt-1 text-xs text-amber-800/90">Pembobotan belum 100% (saat ini <strong>{h.statusKategori?.bobot?.total ?? 0}%</strong>). Lengkapi di <strong>Atur Penilaian → Bobot Akademik</strong>.</p>
                             </div>
                         </div>
                     )}
 
-                    {/* Kategori belum lengkap */}
                     {h.kategoriBelumLengkap && (
                         <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-100">
-                                <Lock className="h-4 w-4 text-red-700" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-100"><Lock className="h-4 w-4 text-red-700" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-red-800">
-                                    Input Nilai Belum Bisa Dilakukan
-                                </p>
-                                <p className="mt-1 text-xs text-red-800/90">
-                                    Kategori rapor belum lengkap (rentang{" "}
-                                    <strong>{h.celahAktif.join(", ")}</strong>{" "}
-                                    kosong). Lengkapi di{" "}
-                                    <strong>
-                                        Atur Penilaian → Kategori Akademik
-                                    </strong>
-                                    .
-                                </p>
+                                <p className="text-sm font-bold text-red-800">Input Nilai Belum Bisa Dilakukan</p>
+                                <p className="mt-1 text-xs text-red-800/90">Kategori rapor belum lengkap (rentang <strong>{h.celahAktif.join(", ")}</strong> kosong). Lengkapi di <strong>Atur Penilaian → Kategori Akademik</strong>.</p>
                             </div>
                         </div>
                     )}
 
-                    {/* Info mode PTS */}
                     {h.jenisPenilaianAktif === "PTS" && (
                         <div className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100">
-                                <TrendingUp className="h-4 w-4 text-orange-700" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100"><TrendingUp className="h-4 w-4 text-orange-700" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-orange-800">
-                                    Mode Input: PTS
-                                </p>
-                                <p className="mt-0.5 text-xs text-gray-600">
-                                    PTS = 100%. Hanya komponen PTS yang diisi.
-                                </p>
+                                <p className="text-sm font-bold text-orange-800">Mode Input: PTS</p>
+                                <p className="mt-0.5 text-xs text-gray-600">PTS = 100%. Hanya komponen PTS yang diisi.</p>
                             </div>
                         </div>
                     )}
-                    {/* Info mode PAS */}
                     {h.jenisPenilaianAktif === "PAS" && (
                         <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-green-100">
-                                <CheckCircle2 className="h-4 w-4 text-green-700" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-green-100"><CheckCircle2 className="h-4 w-4 text-green-700" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-green-800">
-                                    Mode Input: PAS
-                                </p>
-                                <p className="mt-0.5 text-xs text-gray-600">
-                                    PTS terkunci. Hanya UH & PAS diisi.
-                                </p>
+                                <p className="text-sm font-bold text-green-800">Mode Input: PAS</p>
+                                <p className="mt-0.5 text-xs text-gray-600">PTS terkunci. Hanya UH & PAS diisi.</p>
                             </div>
                         </div>
                     )}
@@ -213,13 +146,11 @@ export default function InputNilaiGKClient() {
                     dataLoading={h.dataLoading}
                     currentSiswa={h.filteredSiswa}
                     komponenList={h.komponenList}
-                    jenisPenilaianAktif={h.jenisPenilaianAktif}
+                    jenisPenilaian={h.jenisPenilaianAktif || "PTS"}
                     isReadOnly={h.isReadOnly}
-                    konfigurasiBelumLengkap={h.konfigurasiBelumLengkap}
                     searchQuery={h.searchQuery}
                     onDetail={h.handleDetail}
                     onEdit={h.handleEdit}
-                    selectedMapelData={h.selectedMapelData}
                 />
             </div>
         </div>

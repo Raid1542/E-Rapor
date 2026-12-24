@@ -1,15 +1,16 @@
 /**
  * Nama File: atur_penilaian_client.tsx
  * Fungsi: UI Component untuk Atur Penilaian GK.
- *         Hanya berisi JSX, semua logic dipindah ke useAturPenilaian hook.
+ *         FIX: Pakai composite key (activeTab-selectedMapel-selectedAspek)
+ *         agar animasi fade-in konsisten saat ganti dropdown/tab.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
 
 import { useState, useCallback } from "react";
-import { BookOpen, TrendingUp, Lock, Award, CheckCircle2, FileText } from "lucide-react";
+import { BookOpen, TrendingUp, Lock, Award, CheckCircle2 } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import SessionExpiredModal from "@/components/SessionExpiredModal";
 import NotifModal, { ModalConfig } from "./components/notif_modal";
@@ -27,7 +28,6 @@ export default function AturPenilaianGKClient() {
     const showModal = useCallback((cfg: ModalConfig) => setModal(cfg), []);
     const closeModal = useCallback(() => setModal(null), []);
 
-    // ====== SEMUA LOGIC DI HOOK ======
     const hook = useAturPenilaian(showModal);
 
     return (
@@ -37,19 +37,16 @@ export default function AturPenilaianGKClient() {
             {modal && <NotifModal modal={modal} onClose={closeModal} />}
             {showSessionExpired && <SessionExpiredModal onConfirm={handleLogout} />}
 
-            {/* ====== MODALS ====== */}
             <KategoriEditModal isOpen={hook.showEdit} closing={hook.editClosing} kategoriList={hook.editKategori} isSaving={hook.isSaving} onClose={hook.closeEdit} onAdd={hook.addRow} onRemove={hook.removeRow} onUpdate={hook.updateRow} onConfirmSave={hook.openConfirmSave} />
             <KokurikulerEditModal isOpen={hook.showEditKokurikuler} closing={hook.editKokurikulerClosing} kategoriList={hook.editKategoriKokurikuler} aspekName={hook.selectedAspekName} isSaving={hook.isSavingKokurikuler} onClose={hook.closeEditKokurikuler} onAdd={hook.addKokurikulerRow} onRemove={hook.removeKokurikulerRow} onUpdate={hook.updateKokurikulerRow} onConfirmSave={hook.openConfirmSaveKokurikuler} />
             <DeskripsiEditModal isOpen={hook.showEditDeskripsi} closing={hook.editDeskripsiClosing} kategoriList={hook.editKategoriDeskripsi} isSaving={hook.isSavingDeskripsi} onClose={hook.closeEditDeskripsi} onAdd={hook.addDeskripsiRow} onRemove={hook.removeDeskripsiRow} onUpdate={hook.updateDeskripsiRow} onConfirmSave={hook.openConfirmSaveDeskripsi} />
 
             <div className="p-3 sm:p-6">
-                {/* ====== HEADER ====== */}
                 <div className="mb-6 anim-fade-up">
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900">Atur Penilaian <span className="text-orange-600">Guru Kelas</span></h1>
-                    <p className="mt-1 text-sm text-gray-600">Kelola kategori, bobot, dan deskripsi penilaian untuk kelas Anda</p>
+                    <p className="mt-1 text-sm text-gray-600">Kelola kategori, kokurikuler, deskripsi, dan bobot penilaian untuk kelas Anda</p>
                 </div>
 
-                {/* ====== READ-ONLY BANNER ====== */}
                 {hook.isReadOnly && (
                     <div className="mb-4 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm anim-fade-up">
                         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100"><Lock className="h-4 w-4 text-gray-500" /></div>
@@ -60,7 +57,6 @@ export default function AturPenilaianGKClient() {
                     </div>
                 )}
 
-                {/* ====== PERIODE BANNER ====== */}
                 {hook.jenisPenilaianAktif && (
                     <div className="mb-4 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 anim-fade-up">
                         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100">
@@ -73,9 +69,7 @@ export default function AturPenilaianGKClient() {
                     </div>
                 )}
 
-                {/* ====== MAIN CARD ====== */}
                 <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
-                    {/* Header: Dropdown */}
                     <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5 sm:px-6">
                         {(hook.activeTab === "kategori" || hook.activeTab === "bobot") && (
                             <div>
@@ -97,21 +91,24 @@ export default function AturPenilaianGKClient() {
                         )}
                     </div>
 
-                    {/* Body: Tabs + Content */}
                     <div className="p-4 sm:p-6">
-                        {/* Tab Buttons */}
                         <div className="mb-6 inline-flex gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
                             <button onClick={() => hook.handleTabChange("kategori")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "kategori" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><BookOpen size={15} /> Kategori</button>
                             <button onClick={() => hook.handleTabChange("kokurikuler")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "kokurikuler" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><Award size={15} /> Kokurikuler</button>
-                            <button onClick={() => hook.handleTabChange("deskripsi")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "deskripsi" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><FileText size={15} /> Deskripsi</button>
+                            <button onClick={() => hook.handleTabChange("deskripsi")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "deskripsi" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><Award size={15} /> Deskripsi PTS</button>
                             <button onClick={() => hook.handleTabChange("bobot")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "bobot" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><TrendingUp size={15} /> Bobot</button>
                         </div>
 
-                        {/* Tab Content */}
-                        {hook.activeTab === "kategori" && <KategoriTab selectedMapel={hook.selectedMapel} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriList} kategoriLoading={hook.kategoriLoading} coverageInfo={hook.coverageInfo} onEditAll={hook.openEditAll} />}
-                        {hook.activeTab === "kokurikuler" && <KokurikulerTab selectedAspek={hook.selectedAspek} aspekList={hook.aspekList} setSelectedAspek={hook.setSelectedAspek} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriKokurikulerList} kategoriLoading={hook.kokurikulerLoading} coverageInfo={hook.coverageKokurikuler} onEditAll={hook.openEditKokurikuler} isPTSActive={hook.jenisPenilaianAktif === "PTS"} />}
-                        {hook.activeTab === "deskripsi" && <DeskripsiTab isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriDeskripsiList} kategoriLoading={hook.deskripsiLoading} coverageInfo={hook.coverageDeskripsi} onEditAll={hook.openEditDeskripsi} />}
-                        {hook.activeTab === "bobot" && <BobotTab selectedMapel={hook.selectedMapel} jenisPenilaianAktif={hook.jenisPenilaianAktif} isReadOnly={hook.isReadOnly} komponenList={hook.komponenList} bobotList={hook.bobotList} bobotLoading={hook.bobotLoading} onBobotChange={hook.handleBobotChange} onSave={hook.openConfirmSaveBobot} isSaving={hook.isSavingBobot} totalBobot={hook.totalBobot} isBobotValid={hook.isBobotValid} />}
+                        {/* ✅ COMPOSITE KEY: remount saat tab/mapel/aspek berubah */}
+                        <div 
+                            key={`${hook.activeTab}-${hook.selectedMapel ?? 'none'}-${hook.selectedAspek ?? 'none'}`}
+                            className="anim-fade-up"
+                        >
+                            {hook.activeTab === "kategori" && <KategoriTab selectedMapel={hook.selectedMapel} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriList} kategoriLoading={hook.kategoriLoading} coverageInfo={hook.coverageInfo} onEditAll={hook.openEditAll} />}
+                            {hook.activeTab === "kokurikuler" && <KokurikulerTab selectedAspek={hook.selectedAspek} aspekList={hook.aspekList} setSelectedAspek={hook.setSelectedAspek} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriKokurikulerList} kategoriLoading={hook.kokurikulerLoading} coverageInfo={hook.coverageKokurikuler} onEditAll={hook.openEditKokurikuler} isPTSActive={hook.jenisPenilaianAktif === "PTS"} />}
+                            {hook.activeTab === "deskripsi" && <DeskripsiTab isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriDeskripsiList} kategoriLoading={hook.deskripsiLoading} coverageInfo={hook.coverageDeskripsi} onEditAll={hook.openEditDeskripsi} />}
+                            {hook.activeTab === "bobot" && <BobotTab selectedMapel={hook.selectedMapel} jenisPenilaianAktif={hook.jenisPenilaianAktif} isReadOnly={hook.isReadOnly} komponenList={hook.komponenList} bobotList={hook.bobotList} bobotLoading={hook.bobotLoading} onBobotChange={hook.handleBobotChange} onSave={hook.openConfirmSaveBobot} isSaving={hook.isSavingBobot} totalBobot={hook.totalBobot} isBobotValid={hook.isBobotValid} />}
+                        </div>
                     </div>
                 </div>
             </div>

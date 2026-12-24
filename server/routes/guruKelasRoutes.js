@@ -1,6 +1,7 @@
 /**
  * Nama File: guruKelasRoutes.js
  * Fungsi: Route API untuk role guru kelas (profil, absensi, catatan, ekskul, kokurikuler, akademik, rapor).
+ * Update: 20 Desember 2026 - Update komentar catatan wali, absensi & kokurikuler (refactor ke folder terpisah)
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
@@ -81,7 +82,6 @@ const uploadExcel = multer({
 // ==========================================================================
 
 // Terapkan middleware autentikasi untuk SELURUH route di file ini
-// Ini menghilangkan kebutuhan menulis 'authenticate' di setiap baris route
 router.use(authenticate);
 
 const guruKelasOnly = authorize(['guru_kelas']);
@@ -234,7 +234,6 @@ const validateRaporParamsWithTA = (req, res, next) => {
 };
 
 // Middleware khusus untuk route rapor (bisa diakses admin atau guru kelas)
-// authenticate dihapus dari array ini karena sudah dipanggil oleh router.use(authenticate) di atas
 const adminOrGuruKelasDitugaskan = [
     authorize(['admin', 'guru_kelas']),
     async (req, res, next) => {
@@ -284,20 +283,34 @@ router.put('/ganti-password', guruKelasOnly, safeHandler(guruKelasControllers.ga
 router.put('/upload_foto', guruKelasOnly, uploadFoto.single('foto'), safeHandler(guruKelasControllers.uploadFotoProfil));
 
 // ==========================================================================
-// ROUTE: ABSENSI
+// ROUTE: ABSENSI (REFACTOR - 20 Desember 2026)
+// Controller dipisah jadi 3 file:
+//   - absensi/absensiController.js  → GET daftar + POST input manual
+//   - absensi/excelImport.js        → Import massal dari Excel
+//   - absensi/excelTemplate.js      → Generate template Excel
 // ==========================================================================
 
+// --- Template & Import Excel (dari absensi/excelTemplate.js & absensi/excelImport.js) ---
 router.get('/absensi/import-template', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.downloadTemplateAbsensi));
 router.post('/absensi/import', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, uploadExcel.single('file'), safeHandler(guruKelasControllers.importAbsensiExcel));
+
+// --- Input Manual (dari absensi/absensiController.js) ---
 router.get('/absensi/:jenis/:semester', guruKelasOnly, validateJenisSemester, cekStatusAbsensi, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getAbsensiSiswa));
 router.post('/absensi', guruKelasOnly, validateAbsensiJenis, cekStatusAbsensi, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.upsertAbsensi));
 
 // ==========================================================================
-// ROUTE: CATATAN WALI KELAS
+// ROUTE: CATATAN WALI KELAS (REFACTOR - 20 Desember 2026)
+// Controller dipisah jadi 3 file:
+//   - catatan_wali/catatanWaliController.js  → GET daftar + PUT update manual
+//   - catatan_wali/excelImport.js            → Import massal dari Excel
+//   - catatan_wali/excelTemplate.js          → Generate template Excel
 // ==========================================================================
 
+// --- Template & Import Excel (dari catatan_wali/excelTemplate.js & catatan_wali/excelImport.js) ---
 router.get('/catatan-wali-kelas/import-template', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.downloadTemplateCatatanWali));
 router.post('/catatan-wali-kelas/import', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, uploadExcel.single('file'), safeHandler(guruKelasControllers.importCatatanWaliExcel));
+
+// --- Input Manual (dari catatan_wali/catatanWaliController.js) ---
 router.get('/catatan-wali-kelas/:jenis/:semester', guruKelasOnly, validateJenisSemester, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getCatatanWaliKelas));
 router.put('/catatan-wali-kelas/:siswa_id/:jenis/:semester', guruKelasOnly, validateJenisSemester, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateCatatanWaliKelas));
 
@@ -311,20 +324,32 @@ router.get('/ekskul', guruKelasOnly, cekStatusPAS, cekGuruKelasDitugaskan, safeH
 router.put('/ekskul/:siswaId', guruKelasOnly, validateIdParam('siswaId'), cekStatusPAS, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateEkskulSiswa));
 
 // ==========================================================================
-// ROUTE: KOKURIKULER
+// ROUTE: KOKURIKULER (REFACTOR - 20 Desember 2026)
+// Controller dipisah jadi 3 file:
+//   - kokurikulerController.js  → CRUD nilai manual + cek status kategori
+//   - kokurikulerImport.js      → Download template & Import Excel
+//   - kokurikulerProject.js     → Judul Proyek P5
 // ==========================================================================
 
+// --- Judul Proyek (dari kokurikulerProject.js) ---
 router.get('/kokurikuler/judul-proyek', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getJudulProyek));
 router.post('/kokurikuler/judul-proyek', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.saveJudulProyek));
+
+// --- Import/Export Excel (dari kokurikulerImport.js) ---
 router.get('/kokurikuler/import-template', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.downloadTemplateKokurikuler));
-router.get('/kokurikuler/cek-status-kategori', guruKelasOnly, cekPenilaianStatus, safeHandler(guruKelasControllers.cekStatusKategoriKokurikuler));
 router.post('/kokurikuler/import', guruKelasOnly, cekPenilaianStatus, setPenilaianContextAktif, cekGuruKelasDitugaskan, uploadExcel.single('file'), safeHandler(guruKelasControllers.importNilaiKokurikuler));
+
+// --- Cek Status Kategori (dari kokurikulerController.js) ---
+router.get('/kokurikuler/cek-status-kategori', guruKelasOnly, cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.cekStatusKategoriKokurikuler));
+
+// --- Nilai Manual (dari kokurikulerController.js) ---
+// ⚠️ Route dinamis (/:siswaId) WAJIB di paling bawah!
 router.get('/kokurikuler', guruKelasOnly, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getNilaiKokurikuler));
 router.get('/kokurikuler/:siswaId', guruKelasOnly, validateIdParam('siswaId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.getNilaiKokurikulerBySiswa));
 router.put('/kokurikuler/:siswaId', guruKelasOnly, validateIdParam('siswaId'), cekPenilaianStatus, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiKokurikuler));
 
 // ==========================================================================
-// ROUTE: INPUT NILAI GK (REFACTOR - 18 Desember 2026)
+// ROUTE: INPUT NILAI AKADEMIK GK (REFACTOR - 18 Desember 2026)
 // ⚠️ PENTING: Route SPESIFIK (tanpa :param) HARUS di atas route DINAMIS!
 // ==========================================================================
 
@@ -346,14 +371,6 @@ router.get('/nilai/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekTahu
 
 // --- 6. Edit Nilai Komponen (WRITE - HANYA Mapel Wajib) ---
 router.put('/nilai-komponen/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.simpanNilaiKomponen));
-
-// --- 7. Export Nilai ke Excel (READ - Semua Jenis Mapel) ---
-// ⚠️ TODO: Belum diimplementasi di controller baru
-// router.get('/nilai-ekspor/:mapelId', guruKelasOnly, validateIdParam('mapelId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.eksporNilaiExcel));
-
-// --- 8. Update Nilai Rapor Manual (WRITE - HANYA Mapel Wajib) ---
-// ⚠️ TODO: Belum diimplementasi di controller baru
-// router.put('/nilai-rapor/:mapelId/:siswaId', guruKelasOnly, validateIdParam('mapelId'), validateIdParam('siswaId'), cekTahunAjaranAktif, setPenilaianContextAktif, cekGuruKelasDitugaskan, safeHandler(guruKelasControllers.updateNilaiRapor));
 
 // ==========================================================================
 // ROUTE: ATUR PENILAIAN (UPDATED - 18 Desember 2026)

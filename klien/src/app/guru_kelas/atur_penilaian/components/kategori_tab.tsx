@@ -1,8 +1,9 @@
 /**
  * Nama File: kategori_tab.tsx
- * Fungsi: Tab Kategori Akademik — tabel & tombol edit.
+ * Fungsi: Tab Kategori — tabel & tombol edit.
+ *         FIX: Hapus minHeight wrapper tabel (penyebab ruang kosong).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 16 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -27,7 +28,7 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                     <BookOpen size={32} className="text-orange-300" />
                 </div>
                 <p className="text-lg font-bold text-gray-500">Pilih Mata Pelajaran</p>
-                <p className="mt-1 text-sm text-gray-400">Pilih mata pelajaran untuk melihat kategori akademik.</p>
+                <p className="mt-1 text-sm text-gray-400">Pilih mata pelajaran untuk melihat kategori.</p>
             </div>
         );
     }
@@ -39,16 +40,21 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                     <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
                     <div className="flex-1">
                         <p className="mb-2 text-sm font-bold text-amber-800">Range Nilai 0–100 Belum Lengkap</p>
-                        <div className="text-xs text-amber-700">
-                            <ul className="ml-4 space-y-1">
-                                {coverageInfo.gaps.map((g, i) => (
-                                    <li key={i} className="flex items-center gap-2">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-600"></span>
-                                        <span>gap pada <strong className="rounded bg-amber-200/60 px-1.5 py-0.5">{g}</strong></span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
+                        {coverageInfo.gaps.length === 1 ? (
+                            <p className="text-xs text-amber-700">Ada gap pada rentang <strong className="rounded bg-amber-200/60 px-2 py-0.5">{coverageInfo.gaps[0]}</strong>.</p>
+                        ) : (
+                            <div className="text-xs text-amber-700">
+                                <p className="mb-2">Ditemukan {coverageInfo.gaps.length} gap:</p>
+                                <ul className="ml-4 space-y-1">
+                                    {coverageInfo.gaps.map((g, i) => (
+                                        <li key={i} className="flex items-center gap-2">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-amber-600"></span>
+                                            <span>gap pada <strong className="rounded bg-amber-200/60 px-1.5 py-0.5">{g}</strong></span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -63,6 +69,7 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                 </button>
             </div>
 
+            {/* TABEL — minHeight DIHAPUS */}
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
@@ -87,7 +94,9 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                                 <tr>
                                     <td colSpan={3} className="text-center py-24">
                                         <div className="flex flex-col items-center gap-3">
-                                            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50"><BookOpen size={32} className="text-orange-300" /></div>
+                                            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
+                                                <BookOpen size={32} className="text-orange-300" />
+                                            </div>
                                             <p className="text-lg font-bold text-gray-500">Belum Ada Kategori</p>
                                             <p className="text-sm text-gray-400">Klik "Edit Semua" untuk membuat kategori.</p>
                                         </div>
@@ -95,7 +104,7 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                                 </tr>
                             ) : (
                                 kategoriList.slice().sort((a, b) => b.max_nilai - a.max_nilai).map((k, index) => (
-                                    <tr key={k.id} className="transition-colors duration-150 hover:bg-orange-50/60 row-in" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
+                                    <tr key={k.id} className="transition-colors duration-150 hover:bg-orange-50/60">
                                         <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-gray-700">{index + 1}</td>
                                         <td className="px-4 py-3.5 text-center">
                                             <span className="inline-block whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">

@@ -1,8 +1,10 @@
-/*
+/**
  * Nama File: siswa_table.tsx
  * Fungsi: Tabel daftar siswa + detail modal untuk Guru Kelas.
+ *         Update: 20 Des 2026 - Samakan styling dengan kategori_tab.tsx
+ *         (guard bg-gray-50, hapus minHeight, cell py-3.5, header No. width 60px).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 14 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -41,7 +43,6 @@ const DetailModal = ({ isOpen, closing, siswa, onClose }: DetailModalProps) => {
                 </div>
 
                 <div className="max-h-[calc(90vh-140px)] space-y-6 overflow-y-auto p-4 sm:p-6 anim-fade-up" style={{ animationDelay: "0.15s" }}>
-                    {/* Info Utama */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
                             <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">NIS</p>
@@ -61,7 +62,6 @@ const DetailModal = ({ isOpen, closing, siswa, onClose }: DetailModalProps) => {
                         </div>
                     </div>
 
-                    {/* Tempat & Tanggal Lahir */}
                     <div>
                         <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Data Pribadi</p></div>
                         <div className="space-y-3">
@@ -89,11 +89,12 @@ const DetailModal = ({ isOpen, closing, siswa, onClose }: DetailModalProps) => {
     );
 };
 
-// ====== SISWA TABLE ======
+// ====== SISWA TABLE — SERAGAM DENGAN kategori_tab.tsx ======
 export const SiswaTable = ({ dataLoading, currentSiswa, searchQuery, onDetail }: SiswaTableProps) => {
+    // ✅ Guard: kosong → dashed box IDENTIK dengan kategori_tab.tsx
     if (currentSiswa.length === 0 && !dataLoading) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-white py-16 text-center anim-scale-in" style={{ minHeight: '300px' }}>
+            <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-16 text-center anim-scale-in">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                     <GraduationCap size={32} className="text-orange-300" />
                 </div>
@@ -109,7 +110,8 @@ export const SiswaTable = ({ dataLoading, currentSiswa, searchQuery, onDetail }:
                 <table className="w-full border-collapse text-sm">
                     <thead>
                         <tr className="bg-gradient-to-r from-orange-600 to-orange-500">
-                            <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">No.</th>
+                            {/* ✅ Tambah width 60px untuk No. (sama dengan kategori_tab) */}
+                            <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white" style={{ width: '60px' }}>No.</th>
                             <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-white">Nama Siswa</th>
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NIS</th>
                             <th className="whitespace-nowrap px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white">NISN</th>
@@ -120,7 +122,7 @@ export const SiswaTable = ({ dataLoading, currentSiswa, searchQuery, onDetail }:
                     <tbody className="divide-y divide-gray-100">
                         {dataLoading ? (
                             <tr>
-                                <td colSpan={6} className="py-24 text-center">
+                                <td colSpan={6} className="text-center py-24">
                                     <div className="flex flex-col items-center gap-2">
                                         <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-200 border-t-orange-500" />
                                         <p className="text-sm text-gray-500">Memuat data siswa...</p>
@@ -130,12 +132,15 @@ export const SiswaTable = ({ dataLoading, currentSiswa, searchQuery, onDetail }:
                         ) : (
                             currentSiswa.map((siswa, idx) => (
                                 <tr key={siswa.id} className="transition-colors duration-150 hover:bg-orange-50/60">
-                                    <td className="px-4 py-3 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
-                                    <td className="px-4 py-3"><p className="truncate font-semibold text-gray-900" title={siswa.nama}>{siswa.nama}</p></td>
-<td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nis || "-"}</td>
-<td className="px-4 py-3 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nisn || "-"}</td>
-                                    <td className="px-4 py-3 text-center"><GenderBadge jk={siswa.jenis_kelamin} /></td>
-                                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                                    {/* ✅ py-3.5 (sama dengan kategori_tab) */}
+                                    <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-gray-700">{idx + 1}</td>
+                                    <td className="px-4 py-3.5">
+                                        <p className="truncate font-semibold text-gray-900" title={siswa.nama}>{siswa.nama}</p>
+                                    </td>
+                                    <td className="px-4 py-3.5 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nis || "-"}</td>
+                                    <td className="px-4 py-3.5 text-center text-xs font-semibold tabular-nums text-gray-700 whitespace-nowrap">{siswa.nisn || "-"}</td>
+                                    <td className="px-4 py-3.5 text-center"><GenderBadge jk={siswa.jenis_kelamin} /></td>
+                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                         <button onClick={() => onDetail(siswa)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition-all duration-200 hover:bg-emerald-100 active:scale-95">
                                             <Eye size={13} /> Detail
                                         </button>

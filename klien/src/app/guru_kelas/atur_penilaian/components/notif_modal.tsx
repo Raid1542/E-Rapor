@@ -1,8 +1,8 @@
 /**
  * Nama File: notif_modal.tsx
- * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
+ * Fungsi: Modal notifikasi — SAMA PERSIS dengan Data Siswa.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 16 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -48,14 +48,11 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
     }, [modal]);
 
     const open = entered && !closing;
-
     const handleClose = () => {
         if (closing) return;
         setClosing(true);
         closeTimerRef.current = window.setTimeout(() => { closeTimerRef.current = null; onClose(); }, 200);
     };
-
-    const handleConfirm = () => { modal.onConfirm?.(); handleClose(); };
 
     return (
         <div className={`fixed inset-0 z-[120] flex items-center justify-center p-4 transition-opacity duration-200 ease-out ${open ? "opacity-100" : "opacity-0"}`}>
@@ -74,10 +71,10 @@ export default function NotifModal({ modal, onClose }: NotifModalProps) {
                 {isConfirm ? (
                     <div className="flex gap-2.5">
                         <button onClick={handleClose} className="flex-1 rounded-xl border-2 border-gray-200 bg-white py-2.5 text-sm font-bold text-gray-600 transition-colors hover:bg-gray-50">Batal</button>
-                        <button onClick={handleConfirm} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">Simpan</button>
+                        <button onClick={() => { modal.onConfirm?.(); handleClose(); }} className="flex-1 rounded-xl bg-orange-600 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-700">OK</button>
                     </div>
                 ) : (
-                    <button onClick={handleClose} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK</button>
+                    <button onClick={handleClose} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition-colors ${s.btn}`}>OK, Mengerti</button>
                 )}
             </div>
         </div>

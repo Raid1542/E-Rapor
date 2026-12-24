@@ -1,19 +1,14 @@
 /**
  * Nama File: filter_bar.tsx
- * Fungsi: Filter mapel (grouped by jenis), search, tombol import.
- *         GK tidak perlu dropdown kelas (otomatis dari guru_kelas).
- *         Tombol Import: disabled + tooltip jika konfigurasi belum lengkap.
+ * Fungsi: Dropdown mapel + Search + tombol Import.
+ *         Seragam dengan filter_bar catatan wali + tambah dropdown mapel.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
- * Update: 20 Des 2026 - Tombol Import disabled (bukan hilang) saat konfigurasi belum lengkap
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
-import { Search, X, Upload, } from "lucide-react";
+import { Search, X, Upload } from "lucide-react";
 import { MapelItem, SiswaNilai } from "./types";
-
-const inputCls =
-    "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300";
 
 interface FilterBarProps {
     selectedMapel: number | null;
@@ -26,91 +21,54 @@ interface FilterBarProps {
     onImportClick: () => void;
     filteredSiswa: SiswaNilai[];
     siswaList: SiswaNilai[];
-    selectedMapelData: MapelItem | null;
 }
 
-const safeToNumber = (val: string) => {
-    if (!val) return null;
-    const n = Number(val);
-    return Number.isNaN(n) ? null : n;
-};
-
 export const FilterBar = ({
-    selectedMapel,
-    setSelectedMapel,
-    mapelList,
-    searchQuery,
-    setSearchQuery,
-    isReadOnly,
-    konfigurasiBelumLengkap,
-    onImportClick,
-    filteredSiswa,
-    siswaList,
-    selectedMapelData,
+    selectedMapel, setSelectedMapel, mapelList,
+    searchQuery, setSearchQuery, isReadOnly, konfigurasiBelumLengkap,
+    onImportClick, filteredSiswa, siswaList,
 }: FilterBarProps) => {
-    // Group mapel by jenis
-    const mapelWajib = mapelList.filter((m) => m.jenis === "wajib");
-    const mapelPilihan = mapelList.filter((m) => m.jenis === "pilihan");
-    const mapelAlquran = mapelList.filter((m) => m.jenis === "pilihan_alquran");
-
-    // Tentukan apakah tombol Import harus disabled
-    const importDisabled =
-        isReadOnly || konfigurasiBelumLengkap || !selectedMapelData?.bisa_input;
-
-    // Tooltip untuk tombol Import
+    const importDisabled = isReadOnly || konfigurasiBelumLengkap || !selectedMapel;
     const importTooltip = isReadOnly
         ? "🔒 Periode belum aktif atau sudah selesai."
         : konfigurasiBelumLengkap
-          ? "⚠️ Konfigurasi belum lengkap. Lengkapi bobot & kategori di menu Atur Penilaian."
-          : !selectedMapelData?.bisa_input
-            ? "🔒 Import hanya tersedia untuk mata pelajaran wajib."
-            : "Import nilai dari Excel";
+        ? "⚠️ Konfigurasi belum lengkap"
+        : !selectedMapel
+        ? "Pilih mapel terlebih dahulu"
+        : "Import nilai dari Excel";
+
+    const mapelWajib = mapelList.filter(m => m.jenis === "wajib");
+    const mapelPilihan = mapelList.filter(m => m.jenis === "pilihan");
+    const mapelAlquran = mapelList.filter(m => m.jenis === "pilihan_alquran");
 
     return (
         <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
             <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5 sm:px-6">
                 {/* Dropdown Mapel */}
                 <div className="mb-4">
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">
-                        Mata Pelajaran
-                    </label>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
                     <select
-    value={selectedMapel !== null ? String(selectedMapel) : ""}
-    onChange={(e) => { setSelectedMapel(safeToNumber(e.target.value)); setSearchQuery(""); }}
-    className={inputCls}
->
-    <option value="">-- Pilih Mata Pelajaran --</option>
-    
-    {mapelWajib.length > 0 && (
-        <optgroup label="WAJIB — Bisa Edit">
-            {mapelWajib.map((m) => (
-                <option key={m.id_mata_pelajaran} value={String(m.id_mata_pelajaran)}>
-                    {m.nama_mapel}
-                </option>
-            ))}
-        </optgroup>
-    )}
-    
-    {mapelPilihan.length > 0 && (
-        <optgroup label="PILIHAN — Read-Only">
-            {mapelPilihan.map((m) => (
-                <option key={m.id_mata_pelajaran} value={String(m.id_mata_pelajaran)}>
-                    {m.nama_mapel}
-                </option>
-            ))}
-        </optgroup>
-    )}
-    
-    {mapelAlquran.length > 0 && (
-        <optgroup label="PILIHAN AL-QUR'AN — Read-Only">
-            {mapelAlquran.map((m) => (
-                <option key={m.id_mata_pelajaran} value={String(m.id_mata_pelajaran)}>
-                    {m.nama_mapel}
-                </option>
-            ))}
-        </optgroup>
-    )}
-</select>
+                        value={selectedMapel !== null ? String(selectedMapel) : ""}
+                        onChange={(e) => { setSelectedMapel(e.target.value ? parseInt(e.target.value) : null); setSearchQuery(""); }}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                    >
+                        <option value="">-- Pilih Mata Pelajaran --</option>
+                        {mapelWajib.length > 0 && (
+                            <optgroup label="WAJIB — Bisa Edit">
+                                {mapelWajib.map(m => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
+                            </optgroup>
+                        )}
+                        {mapelPilihan.length > 0 && (
+                            <optgroup label="PILIHAN — Read-Only">
+                                {mapelPilihan.map(m => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
+                            </optgroup>
+                        )}
+                        {mapelAlquran.length > 0 && (
+                            <optgroup label="PILIHAN AL-QUR'AN — Read-Only">
+                                {mapelAlquran.map(m => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
+                            </optgroup>
+                        )}
+                    </select>
                 </div>
 
                 {/* Search & Import */}
@@ -126,62 +84,32 @@ export const FilterBar = ({
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 placeholder:text-gray-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                             />
                             {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery("")}
-                                    className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100"
-                                >
+                                <button type="button" onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100">
                                     <X className="h-4 w-4" />
                                 </button>
                             )}
                         </div>
                         <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto">
-                            {/* ✅ Tombol Import: SELALU MUNCUL untuk mapel wajib, tapi disabled jika konfigurasi belum lengkap */}
-                            {selectedMapelData?.bisa_input && (
-                                <button
-                                    onClick={
-                                        !importDisabled
-                                            ? onImportClick
-                                            : undefined
-                                    }
-                                    disabled={importDisabled}
-                                    title={importTooltip}
-                                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition-all duration-200 ${
-                                        importDisabled
-                                            ? "cursor-not-allowed bg-gray-200 text-gray-400"
-                                            : "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white hover:shadow-md active:scale-95"
-                                    }`}
-                                >
-                                    <Upload size={16} /> Import Nilai
-                                </button>
-                            )}
+                            <button
+                                onClick={!importDisabled ? onImportClick : undefined}
+                                disabled={importDisabled}
+                                title={importTooltip}
+                                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition-all duration-200 ${
+                                    importDisabled ? "cursor-not-allowed bg-gray-200 text-gray-400" : "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white hover:shadow-md active:scale-95"
+                                }`}
+                            >
+                                <Upload size={16} /> Import Nilai
+                            </button>
                         </div>
                     </div>
                 )}
 
-                {/* Counter siswa */}
-                {selectedMapel !== null && filteredSiswa.length > 0 && (
+                {filteredSiswa.length > 0 && (
                     <p className="mt-4 text-center text-xs text-gray-600 lg:text-left">
                         {searchQuery ? (
-                            <>
-                                Menemukan{" "}
-                                <strong className="text-gray-900">
-                                    {filteredSiswa.length}
-                                </strong>{" "}
-                                dari{" "}
-                                <strong className="text-gray-900">
-                                    {siswaList.length}
-                                </strong>{" "}
-                                siswa
-                            </>
+                            <>Menemukan <strong className="text-gray-900">{filteredSiswa.length}</strong> dari <strong className="text-gray-900">{siswaList.length}</strong> siswa</>
                         ) : (
-                            <>
-                                Total{" "}
-                                <strong className="text-gray-900">
-                                    {filteredSiswa.length}
-                                </strong>{" "}
-                                siswa
-                            </>
+                            <>Total <strong className="text-gray-900">{filteredSiswa.length}</strong> siswa</>
                         )}
                     </p>
                 )}
