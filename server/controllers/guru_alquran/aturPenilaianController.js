@@ -1,8 +1,14 @@
 /*
  * Nama File: aturPenilaianController.js
  * Fungsi: Controller CRUD konfigurasi penilaian Guru Al-Qur'an (bobot & kategori).
+ * FIX: 
+ *   1. Auto-lock PTS di GET /bobot (seragam dengan GBS)
+ *   2. Validasi komponen_id di PUT /bobot (cegah data palsu)
+ *   3. Cek "no changes" di PUT /kategori/:id (optimasi)
+ *   4. Tambah TODO untuk recompute nilai rapor
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 4 Desember 2026
+ * Update: 20 Des 2026 - Fix untuk setara dengan GBS
  */
 
 const model = require("../../models/guru_alquran/aturPenilaianModel");
@@ -136,6 +142,7 @@ exports.getKomponenPenilaian = async (req, res) => {
 };
 
 // GET /bobot
+// ✅ FIX #1: Auto-lock PTS saat periode PTS aktif (seragam dengan GBS)
 exports.getBobot = async (req, res) => {
     try {
         const { mapel_id: mapelId, kelompok_id: kelompokId } = req.query;
@@ -152,6 +159,29 @@ exports.getBobot = async (req, res) => {
                 });
         }
 
+        // ✅ FIX: Cek status PTS untuk auto-lock
+        const periodeStatus = await getPeriodeStatusAktif();
+        const isPTSLocked = periodeStatus && periodeStatus.status_pts === 'aktif';
+
+        if (isPTSLocked) {
+            // PTS aktif: return PTS=100, lainnya=0
+            const ptsKomponen = komponenList.find(k => /^PTS$/i.test(k.nama_komponen));
+            const data = komponenList.map((k) => ({
+                komponen_id: k.id_komponen,
+                nama_komponen: k.nama_komponen,
+                bobot: k.id_komponen === ptsKomponen?.id_komponen ? 100 : 0,
+                locked: true
+            }));
+
+            return res.json({
+                success: true,
+                data,
+                is_locked: true,
+                message: 'Bobot terkunci otomatis karena Periode PTS sedang aktif.'
+            });
+        }
+
+        // PTS tidak aktif: ambil dari DB
         const bobotRows = await model.getBobot(
             kelompokId,
             mapelId,
@@ -167,9 +197,14 @@ exports.getBobot = async (req, res) => {
             komponen_id: k.id_komponen,
             nama_komponen: k.nama_komponen,
             bobot: bobotMap.get(k.id_komponen) || 0,
+            locked: false
         }));
 
-        return res.json({ success: true, data });
+        return res.json({ 
+            success: true, 
+            data,
+            is_locked: false
+        });
     } catch (err) {
         console.error("Error getBobot:", err);
         return res
@@ -239,6 +274,18 @@ exports.updateBobot = async (req, res) => {
                 });
         }
 
+        // ✅ FIX #2: Validasi komponen_id (cegah data palsu)
+        const komponenList = await model.getKomponenPenilaian();
+        const validKomponenIds = new Set(komponenList.map(k => k.id_komponen));
+        for (const b of bobotList) {
+            if (!validKomponenIds.has(b.komponen_id)) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Komponen ID ${b.komponen_id} tidak valid.`
+                });
+            }
+        }
+
         await model.saveBobot(
             kelompokId,
             mapelId,
@@ -246,6 +293,11 @@ exports.updateBobot = async (req, res) => {
             jenisPenilaian,
             bobotList,
         );
+
+        // ✅ TODO: Recompute nilai rapor siswa setelah bobot berubah
+        // Ini perlu fungsi tambahan di model untuk Al-Qur'an
+        // Contoh: await model.recomputeNilaiRaporAlquran(kelompokId, mapelId, tahunAjaranId, userId);
+
         return res.json({
             success: true,
             message: `Bobot penilaian ${jenisPenilaian} berhasil disimpan`,
@@ -377,6 +429,7 @@ exports.createKategori = async (req, res) => {
 };
 
 // PUT /kategori/:id
+// ✅ FIX #3: Cek "no changes" sebelum update (optimasi)
 exports.updateKategori = async (req, res) => {
     try {
         const { id } = req.params;
@@ -405,6 +458,36 @@ exports.updateKategori = async (req, res) => {
             return res
                 .status(400)
                 .json({ success: false, message: validation.message });
+
+        // ✅ FIX: Ambil data existing untuk cek perubahan
+        const existingKategori = await model.getKategori(
+            kelompokId,
+            mapelId,
+            tahunAjaranId,
+            jenisPenilaian,
+        );
+        const existing = existingKategori.find(k => parseInt(k.id_kategori) === parseInt(id));
+        
+        if (!existing) {
+            return res.status(404).json({
+                success: false,
+                message: "Kategori tidak ditemukan"
+            });
+        }
+
+        // Cek apakah ada perubahan
+        const existingMin = Math.round(parseFloat(existing.min_nilai));
+        const existingMax = Math.round(parseFloat(existing.max_nilai));
+        const existingDesc = (existing.deskripsi || '').trim();
+
+        if (existingMin === validation.minNilai && 
+            existingMax === validation.maxNilai && 
+            existingDesc === validation.deskripsi) {
+            return res.status(200).json({ 
+                success: true, 
+                message: "Data sudah sesuai, tidak ada perubahan yang diperlukan" 
+            });
+        }
 
         const overlaps = await model.cekOverlapKategori(
             kelompokId,

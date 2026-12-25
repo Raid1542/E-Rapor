@@ -1,7 +1,7 @@
 /**
  * Nama File: kategori_tab.tsx
- * Fungsi: Tab Kategori — tabel & tombol edit.
- *         FIX: Hapus minHeight wrapper tabel (penyebab ruang kosong).
+ * Fungsi: Tab Kategori Akademik untuk GK.
+ *         Adaptasi dari GBS: tidak ada selectedKelas (GK otomatis 1 kelas).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -28,7 +28,7 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                     <BookOpen size={32} className="text-orange-300" />
                 </div>
                 <p className="text-lg font-bold text-gray-500">Pilih Mata Pelajaran</p>
-                <p className="mt-1 text-sm text-gray-400">Pilih mata pelajaran untuk melihat kategori.</p>
+                <p className="mt-1 text-sm text-gray-400">Pilih mapel untuk melihat kategori.</p>
             </div>
         );
     }
@@ -69,7 +69,6 @@ export const KategoriTab = ({ selectedMapel, isReadOnly, kategoriList, kategoriL
                 </button>
             </div>
 
-            {/* TABEL — minHeight DIHAPUS */}
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">

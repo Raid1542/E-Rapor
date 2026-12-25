@@ -1,30 +1,46 @@
-/*
+/**
  * Nama File: modals.tsx
- * Fungsi: DetailModal, EditModal, ImportModal.
+ * Fungsi: DetailModal + EditModal + ImportModal untuk Input Nilai GAQ.
+ *         Identik dengan GK (prop namaKelas dipakai untuk nama kelompok).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 11 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
-
 import { X, BookOpen, Pencil, Lock, AlertCircle, Info, Upload, Download, CheckCircle2, Save } from "lucide-react";
-import { roundNilai, isKomponenAktif, SiswaNilai, KomponenPenilaian, KelompokItem, MapelItem } from "./types";
-import { sortKomponen } from "./ui";
+import { SiswaNilai, KomponenPenilaian, JenisPenilaian } from "./types";
+import { NilaiBadge } from "./ui";
 
 // ====== DETAIL MODAL ======
 interface DetailModalProps {
-    isOpen: boolean; closing: boolean; siswa: SiswaNilai | null;
-    kelompokList: KelompokItem[]; selectedKelompok: number | null;
+    isOpen: boolean;
+    closing: boolean;
+    siswa: SiswaNilai | null;
+    namaKelas: string;
     komponenList: KomponenPenilaian[];
-    statusPTS: string; statusPAS: string;
-    isReadOnly: boolean; konfigurasiBelumLengkap: boolean;
-    onClose: () => void; onEdit: (siswa: SiswaNilai) => void;
+    statusPTS: string;
+    statusPAS: string;
+    isReadOnly: boolean;
+    onClose: () => void;
+    onEdit: (siswa: SiswaNilai) => void;
 }
 
-export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelompok, komponenList, statusPTS, statusPAS, isReadOnly, konfigurasiBelumLengkap, onClose, onEdit }: DetailModalProps) => {
+export const DetailModal = ({
+    isOpen, closing, siswa, namaKelas, komponenList, statusPTS, statusPAS, isReadOnly, onClose, onEdit,
+}: DetailModalProps) => {
     if (!isOpen || !siswa) return null;
-    const namaKelompok = kelompokList.find((k) => k.id_kelompok === selectedKelompok)?.nama_kelompok || "-";
-    const komponenSorted = sortKomponen(komponenList);
+    const komponenSorted = [...komponenList].sort((a, b) => {
+        const isUH_a = /^UH[\s\-_]*\d+$/i.test(a.nama_komponen);
+        const isUH_b = /^UH[\s\-_]*\d+$/i.test(b.nama_komponen);
+        if (isUH_a && isUH_b) {
+            const numA = parseInt(a.nama_komponen.match(/\d+/)?.[0] || "0");
+            const numB = parseInt(b.nama_komponen.match(/\d+/)?.[0] || "0");
+            return numA - numB;
+        }
+        if (isUH_a) return -1;
+        if (isUH_b) return 1;
+        return 0;
+    });
 
     return (
         <div className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -35,7 +51,7 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
                         <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/20"><BookOpen size={20} className="text-white" /></div>
                         <div className="min-w-0">
                             <h2 className="text-base font-bold text-white">Detail Nilai Siswa</h2>
-                            <p className="mt-0.5 truncate text-xs text-white/80">{siswa.nama}</p>
+                            <p className="mt-0.5 truncate text-xs text-white/80">{siswa.nama} • {namaKelas}</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition-colors hover:bg-white/30"><X size={16} /></button>
@@ -43,7 +59,7 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
 
                 <div className="max-h-[calc(90vh-140px)] space-y-6 overflow-y-auto p-4 sm:p-6 anim-fade-up" style={{ animationDelay: "0.15s" }}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        {[{ l: "NIS", v: siswa.nis }, { l: "NISN", v: siswa.nisn }, { l: "Kelompok", v: namaKelompok }].map((c) => (
+                        {[{ l: "NIS", v: siswa.nis }, { l: "NISN", v: siswa.nisn }, { l: "Kelompok", v: namaKelas }].map(c => (
                             <div key={c.l} className="min-w-0 rounded-xl border border-gray-200 bg-gray-50 p-3">
                                 <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">{c.l}</p>
                                 <p className="truncate text-sm font-bold text-gray-900" title={String(c.v)}>{c.v}</p>
@@ -52,35 +68,44 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
                     </div>
 
                     <div>
-                        <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Rapor Penilaian</p></div>
+                        <div className="mb-4 flex items-center gap-2">
+                            <div className="h-5 w-1 rounded-full bg-orange-600" />
+                            <p className="text-sm font-bold text-gray-900">Rapor Penilaian</p>
+                        </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            {[{ label: "PTS", nilai: siswa.nilai_rapor_pts, deskripsi: siswa.deskripsi_pts, status: statusPTS }, { label: "PAS", nilai: siswa.nilai_rapor_pas, deskripsi: siswa.deskripsi_pas, status: statusPAS }].map((r) => (
-                                <div key={r.label} className={`min-w-0 rounded-xl border-2 p-5 transition-all ${r.nilai && r.nilai > 0 ? "border-orange-200 bg-orange-50" : "border-gray-200 bg-gray-50"}`}>
-                                    <div className="mb-4 flex items-center gap-3">
-                                        <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ${r.nilai && r.nilai > 0 ? "bg-orange-200" : "bg-gray-200"}`}>
-                                            <span className={`text-sm font-bold ${r.nilai && r.nilai > 0 ? "text-orange-800" : "text-gray-500"}`}>{r.label}</span>
+                            {[{ label: "PTS", nilai: siswa.nilai_rapor_pts, deskripsi: siswa.deskripsi_pts, status: statusPTS }, { label: "PAS", nilai: siswa.nilai_rapor_pas, deskripsi: siswa.deskripsi_pas, status: statusPAS }].map(r => {
+                                const hasValue = r.nilai !== null && r.nilai !== undefined;
+                                return (
+                                    <div key={r.label} className={`min-w-0 rounded-xl border-2 p-5 transition-all ${hasValue ? "border-orange-200 bg-orange-50" : "border-gray-200 bg-gray-50"}`}>
+                                        <div className="mb-4 flex items-center gap-3">
+                                            <div className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ${hasValue ? "bg-orange-200" : "bg-gray-200"}`}>
+                                                <span className={`text-sm font-bold ${hasValue ? "text-orange-800" : "text-gray-500"}`}>{r.label}</span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className={`text-sm font-bold ${hasValue ? "text-gray-900" : "text-gray-500"}`}>Rapor {r.label}</p>
+                                                <p className="text-xs text-gray-500">{r.status === "aktif" ? "Aktif" : r.status === "selesai" ? "Selesai" : "Menunggu"}</p>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className={`text-sm font-bold ${r.nilai && r.nilai > 0 ? "text-gray-900" : "text-gray-500"}`}>Rapor {r.label}</p>
-                                            <p className="text-xs text-gray-500">{r.status === "aktif" ? "Aktif" : r.status === "selesai" ? "Selesai" : "Menunggu"}</p>
+                                        <div className="py-3 text-center">
+                                            <div className={`text-3xl font-bold ${hasValue ? "text-orange-700" : "text-gray-300"}`}>{r.nilai ?? "—"}</div>
+                                        </div>
+                                        <div className={`border-t pt-4 ${hasValue ? "border-orange-200" : "border-gray-200"}`}>
+                                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Deskripsi</p>
+                                            <p className="break-words text-sm font-medium leading-relaxed text-gray-800">{r.deskripsi || <span className="italic text-gray-400">Belum ada deskripsi</span>}</p>
                                         </div>
                                     </div>
-                                    <div className="py-3 text-center">
-                                        <div className={`text-3xl font-bold ${r.nilai && r.nilai > 0 ? "text-orange-700" : "text-gray-300"}`}>{roundNilai(r.nilai) ?? "—"}</div>
-                                    </div>
-                                    <div className={`border-t pt-4 ${r.nilai && r.nilai > 0 ? "border-orange-200" : "border-gray-200"}`}>
-                                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Deskripsi</p>
-                                        <p className="break-words text-sm font-medium leading-relaxed text-gray-800">{r.deskripsi || <span className="italic text-gray-400">Belum ada deskripsi</span>}</p>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
 
                     <div>
-                        <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Komponen Penilaian</p></div>
+                        <div className="mb-4 flex items-center gap-2">
+                            <div className="h-5 w-1 rounded-full bg-orange-600" />
+                            <p className="text-sm font-bold text-gray-900">Komponen Penilaian</p>
+                        </div>
                         <div className="space-y-3">
-                            {komponenSorted.map((k) => {
+                            {komponenSorted.map(k => {
                                 const nilai = siswa.nilai[k.id_komponen];
                                 const hasValue = nilai !== null && nilai !== undefined;
                                 const isPTS = /^PTS$/i.test(k.nama_komponen);
@@ -96,7 +121,7 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
                                                 <p className="text-xs text-gray-500">{isPTS ? "Penilaian Tengah Semester" : isPAS ? "Penilaian Akhir Semester" : "Ulangan Harian"}</p>
                                             </div>
                                         </div>
-                                        <p className={`ml-3 flex-shrink-0 text-xl font-bold ${hasValue ? "text-orange-700" : "text-gray-400"}`}>{hasValue ? roundNilai(nilai) : "—"}</p>
+                                        <p className={`ml-3 flex-shrink-0 text-xl font-bold ${hasValue ? "text-orange-700" : "text-gray-400"}`}>{hasValue ? nilai : "—"}</p>
                                     </div>
                                 );
                             })}
@@ -106,7 +131,7 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
 
                 <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-4 py-4 sm:px-6">
                     <button onClick={onClose} className="rounded-xl border-2 border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-all duration-200 hover:bg-gray-50 active:scale-95">Tutup</button>
-                    {!isReadOnly && !konfigurasiBelumLengkap && (
+                    {!isReadOnly && (
                         <button onClick={() => { onEdit(siswa); onClose(); }} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95">
                             <Pencil size={14} /> Edit Nilai
                         </button>
@@ -119,9 +144,11 @@ export const DetailModal = ({ isOpen, closing, siswa, kelompokList, selectedKelo
 
 // ====== EDIT MODAL ======
 interface EditModalProps {
-    isOpen: boolean; closing: boolean; siswa: SiswaNilai | null;
+    isOpen: boolean;
+    closing: boolean;
+    siswa: SiswaNilai | null;
     komponenList: KomponenPenilaian[];
-    jenisPenilaianAktif: "PTS" | "PAS" | null;
+    jenisPenilaianAktif: JenisPenilaian | null;
     editingNilai: Record<number, number | null>;
     editingErrors: Record<number, string>;
     saving: boolean;
@@ -131,9 +158,23 @@ interface EditModalProps {
     onConfirmSave: () => void;
 }
 
-export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaianAktif, editingNilai, editingErrors, saving, onClose, onNilaiChange, onNilaiBlur, onConfirmSave }: EditModalProps) => {
+export const EditModal = ({
+    isOpen, closing, siswa, komponenList, jenisPenilaianAktif, editingNilai, editingErrors, saving,
+    onClose, onNilaiChange, onNilaiBlur, onConfirmSave,
+}: EditModalProps) => {
     if (!isOpen || !siswa) return null;
-    const komponenSorted = sortKomponen(komponenList);
+    const komponenSorted = [...komponenList].sort((a, b) => {
+        const isUH_a = /^UH[\s\-_]*\d+$/i.test(a.nama_komponen);
+        const isUH_b = /^UH[\s\-_]*\d+$/i.test(b.nama_komponen);
+        if (isUH_a && isUH_b) {
+            const numA = parseInt(a.nama_komponen.match(/\d+/)?.[0] || "0");
+            const numB = parseInt(b.nama_komponen.match(/\d+/)?.[0] || "0");
+            return numA - numB;
+        }
+        if (isUH_a) return -1;
+        if (isUH_b) return 1;
+        return 0;
+    });
 
     return (
         <div className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -163,12 +204,15 @@ export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaian
                     </div>
 
                     <div>
-                        <div className="mb-4 flex items-center gap-2"><div className="h-5 w-1 rounded-full bg-orange-600" /><p className="text-sm font-bold text-gray-900">Komponen Penilaian</p></div>
+                        <div className="mb-4 flex items-center gap-2">
+                            <div className="h-5 w-1 rounded-full bg-orange-600" />
+                            <p className="text-sm font-bold text-gray-900">Komponen Penilaian</p>
+                        </div>
                         <div className="space-y-3">
-                            {komponenSorted.map((komponen) => {
+                            {komponenSorted.map(komponen => {
                                 const isPTS = /^PTS$/i.test(komponen.nama_komponen);
                                 const isPAS = /^PAS$/i.test(komponen.nama_komponen);
-                                const aktif = isKomponenAktif(komponen.nama_komponen, jenisPenilaianAktif);
+                                const aktif = isPTS ? jenisPenilaianAktif === "PTS" : (isPAS || /^UH[\s\-_]*\d+$/i.test(komponen.nama_komponen)) && jenisPenilaianAktif === "PAS";
                                 const nilai = editingNilai[komponen.id_komponen];
                                 const error = editingErrors[komponen.id_komponen];
                                 return (
@@ -187,7 +231,18 @@ export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaian
                                                 {aktif ? (<><CheckCircle2 size={14} className="text-green-600" /><span className="text-xs font-semibold text-green-700">Aktif</span></>) : (<><Lock size={14} className="text-gray-400" /><span className="text-xs font-semibold text-gray-500">Read-Only</span></>)}
                                             </div>
                                         </div>
-                                        <input type="text" inputMode="numeric" pattern="[0-9]*" value={nilai ?? ""} onChange={(e) => aktif && onNilaiChange(komponen.id_komponen, e.target.value)} onBlur={() => aktif && onNilaiBlur(komponen.id_komponen)} disabled={!aktif} placeholder="0" maxLength={3} className={`h-16 w-full rounded-xl border-2 px-4 text-center text-3xl font-bold outline-none transition-all duration-200 ${!aktif ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400" : error ? "border-red-400 bg-red-50 text-gray-800 focus:border-red-400 focus:ring-2 focus:ring-red-200" : "border-orange-200 bg-white text-orange-700 focus:border-orange-400 focus:ring-2 focus:ring-orange-200"}`} />
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={nilai ?? ""}
+                                            onChange={(e) => aktif && onNilaiChange(komponen.id_komponen, e.target.value)}
+                                            onBlur={() => aktif && onNilaiBlur(komponen.id_komponen)}
+                                            disabled={!aktif}
+                                            placeholder="0"
+                                            maxLength={3}
+                                            className={`h-16 w-full rounded-xl border-2 px-4 text-center text-3xl font-bold outline-none transition-all duration-200 ${!aktif ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400" : error ? "border-red-400 bg-red-50 text-gray-800 focus:border-red-400 focus:ring-2 focus:ring-red-200" : "border-orange-200 bg-white text-orange-700 focus:border-orange-400 focus:ring-2 focus:ring-orange-200"}`}
+                                        />
                                         {error && aktif && <p className="mt-2 text-center text-xs font-semibold text-red-600">{error}</p>}
                                     </div>
                                 );
@@ -196,11 +251,8 @@ export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaian
                     </div>
                 </div>
 
-                {/* 🔧 FIX: Tambah tombol Tutup di footer (sejajar dengan Simpan) */}
                 <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-4 py-4 sm:px-6">
-                    <button onClick={onClose} disabled={saving} className="rounded-xl border-2 border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-all duration-200 hover:bg-gray-50 active:scale-95 disabled:opacity-50">
-                        Tutup
-                    </button>
+                    <button onClick={onClose} disabled={saving} className="rounded-xl border-2 border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition-all duration-200 hover:bg-gray-50 active:scale-95 disabled:opacity-50">Tutup</button>
                     <button onClick={onConfirmSave} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
                         {saving ? (<><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Menyimpan...</>) : (<><Save size={16} />Simpan Nilai</>)}
                     </button>
@@ -212,20 +264,27 @@ export const EditModal = ({ isOpen, closing, siswa, komponenList, jenisPenilaian
 
 // ====== IMPORT MODAL ======
 interface ImportModalProps {
-    isOpen: boolean; closing: boolean;
-    selectedMapel: number | null; selectedKelompok: number | null;
-    kelompokList: KelompokItem[]; mapelList: MapelItem[];
-    jenisPenilaianAktif: "PTS" | "PAS" | null;
-    importFile: File | null; importing: boolean; downloadingTemplate: boolean;
-    onClose: () => void; onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    onDownloadTemplate: () => void; onImport: () => void;
+    isOpen: boolean;
+    closing: boolean;
+    namaKelas: string;
+    namaMapel: string;
+    jenisPenilaianAktif: JenisPenilaian | null;
+    importFile: File | null;
+    importing: boolean;
+    downloadingTemplate: boolean;
+    onClose: () => void;
+    onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onDownloadTemplate: () => void;
+    onImport: () => void;
     fileInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
-export const ImportModal = ({ isOpen, closing, selectedMapel, selectedKelompok, kelompokList, mapelList, jenisPenilaianAktif, importFile, importing, downloadingTemplate, onClose, onFileChange, onDownloadTemplate, onImport, fileInputRef }: ImportModalProps) => {
+export const ImportModal = ({
+    isOpen, closing, namaKelas, namaMapel, jenisPenilaianAktif,
+    importFile, importing, downloadingTemplate,
+    onClose, onFileChange, onDownloadTemplate, onImport, fileInputRef,
+}: ImportModalProps) => {
     if (!isOpen) return null;
-    const namaMapel = mapelList.find((m) => m.id_mata_pelajaran === selectedMapel)?.nama_mapel || "-";
-    const namaKelompok = kelompokList.find((k) => k.id_kelompok === selectedKelompok)?.nama_kelompok || "-";
 
     return (
         <div className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`} onClick={(e) => { if (e.target === e.currentTarget && !importing) onClose(); }}>
@@ -236,7 +295,7 @@ export const ImportModal = ({ isOpen, closing, selectedMapel, selectedKelompok, 
                         <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-sm"><Upload size={24} className="text-white" /></div>
                         <div className="min-w-0">
                             <h3 className="text-lg font-bold text-gray-900">Import Nilai dari Excel</h3>
-                            <p className="truncate text-xs text-gray-500">{namaMapel} • Kelompok {namaKelompok}</p>
+                            <p className="truncate text-xs text-gray-500">{namaMapel} • Kelompok {namaKelas}</p>
                         </div>
                     </div>
                     <button onClick={() => { if (!importing) onClose(); }} disabled={importing} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100"><X size={18} /></button>

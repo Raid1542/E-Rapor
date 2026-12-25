@@ -1,8 +1,9 @@
-/*
+/**
  * Nama File: ui.tsx
- * Fungsi: GlobalStyles, types, helpers untuk Data Siswa Al-Qur'an.
+ * Fungsi: GlobalStyles, types, helpers untuk Data Siswa Guru Al-Qur'an.
+ *         Adaptasi dari GK: tambah KelompokItem, ubah SiswaItem sesuai backend GAQ.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";

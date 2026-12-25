@@ -1,25 +1,21 @@
-/*
+/**
  * Nama File: filter_bar.tsx
- * Fungsi: Filter mapel, kelompok, search, tombol import.
- *         Tombol Import: disabled + tooltip jika konfigurasi belum lengkap.
+ * Fungsi: Dropdown Mapel + Kelompok + Search + Import untuk GAQ.
+ *         Adaptasi dari GK: tambah dropdown Kelompok.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 11 Desember 2026
- * Update: 20 Des 2026 - Tombol Import disabled (bukan hilang) saat konfigurasi belum lengkap
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
-
 import { Search, X, Upload } from "lucide-react";
-import { KelompokItem, MapelItem, SiswaNilai } from "./types";
-
-const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300";
+import { MapelItem, SiswaNilai, KelompokItem } from "./types";
 
 interface FilterBarProps {
     selectedMapel: number | null;
     setSelectedMapel: (id: number | null) => void;
+    mapelList: MapelItem[];
     selectedKelompok: number | null;
     setSelectedKelompok: (id: number | null) => void;
-    mapelList: MapelItem[];
     kelompokList: KelompokItem[];
     searchQuery: string;
     setSearchQuery: (q: string) => void;
@@ -31,82 +27,65 @@ interface FilterBarProps {
 }
 
 export const FilterBar = ({
-    selectedMapel, setSelectedMapel, selectedKelompok, setSelectedKelompok,
-    mapelList, kelompokList, searchQuery, setSearchQuery,
-    isReadOnly, konfigurasiBelumLengkap, onImportClick,
-    filteredSiswa, siswaList,
+    selectedMapel, setSelectedMapel, mapelList,
+    selectedKelompok, setSelectedKelompok, kelompokList,
+    searchQuery, setSearchQuery, isReadOnly, konfigurasiBelumLengkap,
+    onImportClick, filteredSiswa, siswaList,
 }: FilterBarProps) => {
-    const safeToNumber = (value: string): number | null => {
-        if (!value) return null;
-        const num = Number(value);
-        return Number.isNaN(num) ? null : num;
-    };
-
-    // Tentukan apakah tombol Import harus disabled
-    const importDisabled = isReadOnly || konfigurasiBelumLengkap;
-
-    // Tooltip untuk tombol Import
+    const importDisabled = isReadOnly || konfigurasiBelumLengkap || !selectedMapel || !selectedKelompok;
     const importTooltip = isReadOnly
         ? "🔒 Periode belum aktif atau sudah selesai."
         : konfigurasiBelumLengkap
-          ? "⚠️ Konfigurasi belum lengkap. Lengkapi bobot & kategori di menu Atur Penilaian."
-          : "Import nilai dari Excel";
+        ? "⚠️ Konfigurasi belum lengkap"
+        : !selectedMapel
+        ? "Pilih mata pelajaran terlebih dahulu"
+        : !selectedKelompok
+        ? "Pilih kelompok terlebih dahulu"
+        : "Import nilai dari Excel";
 
     return (
         <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
             <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5 sm:px-6">
-                <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
-                        <select
-                            value={selectedMapel ?? ""}
-                            onChange={(e) => {
-                                const num = safeToNumber(e.target.value);
-                                setSelectedMapel(num);
-                                setSelectedKelompok(null);
-                                setSearchQuery("");
-                            }}
-                            className={inputCls}
-                        >
-                            <option value="">-- Pilih Mata Pelajaran --</option>
-                            {mapelList.map((m, idx) => {
-                                const id = m.id_mata_pelajaran ?? (m as any).mapel_id ?? (m as any).id;
-                                return (
-                                    <option key={`mapel-${idx}`} value={id ?? ""}>
-                                        {m.nama_mapel}
-                                    </option>
-                                );
-                            })}
-                        </select>
-                    </div>
-                    {selectedMapel !== null && (
-                        <div className="anim-slide-right">
-                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Kelompok</label>
-                            <select
-                                value={selectedKelompok ?? ""}
-                                onChange={(e) => {
-                                    const num = safeToNumber(e.target.value);
-                                    setSelectedKelompok(num);
-                                    setSearchQuery("");
-                                }}
-                                className={inputCls}
-                            >
-                                <option value="">-- Pilih Kelompok --</option>
-                                {kelompokList.map((k, idx) => {
-                                    const id = k.id_kelompok ?? (k as any).kelompok_id ?? (k as any).id;
-                                    return (
-                                        <option key={`kelompok-${idx}`} value={id ?? ""}>
-                                            {k.nama_kelompok}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </div>
-                    )}
+                {/* Dropdown Mapel */}
+                <div className="mb-4">
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran Al-Qur'an</label>
+                    <select
+                        value={selectedMapel !== null ? String(selectedMapel) : ""}
+                        onChange={(e) => { setSelectedMapel(e.target.value ? parseInt(e.target.value) : null); setSelectedKelompok(null); setSearchQuery(""); }}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                    >
+                        <option value="">-- Pilih Mata Pelajaran --</option>
+                        {mapelList.map(m => (
+                            <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>
+                        ))}
+                    </select>
                 </div>
 
+                {/* Dropdown Kelompok — muncul setelah mapel dipilih */}
+                {selectedMapel !== null && (
+                    <div key={`kelompok-${selectedMapel}`} className="mb-4 anim-fade-up">
+                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Kelompok</label>
+                        <select
+                            value={selectedKelompok !== null ? String(selectedKelompok) : ""}
+                            onChange={(e) => { setSelectedKelompok(e.target.value ? parseInt(e.target.value) : null); setSearchQuery(""); }}
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                        >
+                            <option value="">-- Pilih Kelompok --</option>
+                            {kelompokList.map(k => (
+                                <option key={k.id_kelompok} value={k.id_kelompok}>
+                                    {k.nama_kelompok} ({k.jumlah_siswa} siswa)
+                                </option>
+                            ))}
+                        </select>
+                        {kelompokList.length === 0 && (
+                            <p className="mt-1 text-xs text-gray-500 italic">Tidak ada kelompok untuk mapel ini.</p>
+                        )}
+                    </div>
+                )}
+
+                {/* Search & Import — muncul setelah keduanya dipilih */}
                 {selectedMapel !== null && selectedKelompok !== null && (
-                    <div className="flex flex-col items-start justify-between gap-4 border-t border-gray-200 pt-4 lg:flex-row lg:items-center">
+                    <div key={`search-${selectedKelompok}`} className="flex flex-col items-start justify-between gap-4 border-t border-gray-200 pt-4 lg:flex-row lg:items-center anim-fade-up">
                         <div className="relative w-full lg:w-96">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                             <input
@@ -117,25 +96,18 @@ export const FilterBar = ({
                                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-10 text-sm outline-none transition-all duration-200 placeholder:text-gray-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                             />
                             {searchQuery && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchQuery("")}
-                                    className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100"
-                                >
+                                <button type="button" onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100">
                                     <X className="h-4 w-4" />
                                 </button>
                             )}
                         </div>
                         <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto">
-                            {/* ✅ Tombol Import: SELALU MUNCUL, tapi disabled jika konfigurasi belum lengkap */}
                             <button
                                 onClick={!importDisabled ? onImportClick : undefined}
                                 disabled={importDisabled}
                                 title={importTooltip}
                                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition-all duration-200 ${
-                                    importDisabled
-                                        ? "cursor-not-allowed bg-gray-200 text-gray-400"
-                                        : "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white hover:shadow-md active:scale-95"
+                                    importDisabled ? "cursor-not-allowed bg-gray-200 text-gray-400" : "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white hover:shadow-md active:scale-95"
                                 }`}
                             >
                                 <Upload size={16} /> Import Nilai
@@ -144,16 +116,12 @@ export const FilterBar = ({
                     </div>
                 )}
 
-                {selectedMapel !== null && selectedKelompok !== null && filteredSiswa.length > 0 && (
+                {filteredSiswa.length > 0 && (
                     <p className="mt-4 text-center text-xs text-gray-600 lg:text-left">
                         {searchQuery ? (
-                            <>
-                                Menemukan <strong className="text-gray-900">{filteredSiswa.length}</strong> dari <strong className="text-gray-900">{siswaList.length}</strong> siswa
-                            </>
+                            <>Menemukan <strong className="text-gray-900">{filteredSiswa.length}</strong> dari <strong className="text-gray-900">{siswaList.length}</strong> siswa</>
                         ) : (
-                            <>
-                                Total <strong className="text-gray-900">{filteredSiswa.length}</strong> siswa
-                            </>
+                            <>Total <strong className="text-gray-900">{filteredSiswa.length}</strong> siswa</>
                         )}
                     </p>
                 )}

@@ -1,9 +1,9 @@
 /**
  * Nama File: input_nilai_client.tsx
- * Fungsi: UI Input Nilai Al-Qur'an (delegasi logic ke useInputNilai).
+ * Fungsi: UI Input Nilai GAQ — SERAGAM dengan Input Nilai GK.
+ *         Beda: 2 dropdown (Mapel + Kelompok), title "Al-Qur'an".
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 11 Desember 2026
- * Update: 20 Des 2026 - Banner tegas (2 baris) + key animasi (seragam dengan GK/GBS)
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -18,14 +18,9 @@ import { DetailModal, EditModal, ImportModal } from "./components/modals";
 import { GlobalStyles } from "./components/ui";
 import { useInputNilai } from "./components/useInputNilai";
 
-export default function InputNilaiAlquranClient() {
+export default function InputNilaiGAQClient() {
     const { showSessionExpired, handleLogout } = useSession();
     const h = useInputNilai();
-
-    // Key unik untuk animasi ulang saat ganti mapel/kelompok
-    const animKey = h.selectedMapel !== null && h.selectedKelompok !== null
-        ? `${h.selectedMapel}-${h.selectedKelompok}`
-        : null;
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -37,16 +32,15 @@ export default function InputNilaiAlquranClient() {
                 isOpen={h.showDetail}
                 closing={h.detailClosing}
                 siswa={h.selectedSiswa}
-                kelompokList={h.kelompokList}
-                selectedKelompok={h.selectedKelompok}
+                namaKelas={h.namaKelompok}
                 komponenList={h.komponenList}
                 statusPTS={h.statusPTS}
                 statusPAS={h.statusPAS}
                 isReadOnly={h.isReadOnly}
-                konfigurasiBelumLengkap={h.konfigurasiBelumLengkap}
                 onClose={h.closeDetail}
                 onEdit={h.handleEdit}
             />
+
             <EditModal
                 isOpen={h.showEdit}
                 closing={h.editClosing}
@@ -61,13 +55,12 @@ export default function InputNilaiAlquranClient() {
                 onNilaiBlur={h.handleNilaiBlur}
                 onConfirmSave={h.openConfirmSimpan}
             />
+
             <ImportModal
                 isOpen={h.showImportModal}
                 closing={h.importClosing}
-                selectedMapel={h.selectedMapel}
-                selectedKelompok={h.selectedKelompok}
-                kelompokList={h.kelompokList}
-                mapelList={h.mapelList}
+                namaKelas={h.namaKelompok}
+                namaMapel={h.selectedMapelData?.nama_mapel || ""}
                 jenisPenilaianAktif={h.jenisPenilaianAktif}
                 importFile={h.importFile}
                 importing={h.importing}
@@ -81,20 +74,16 @@ export default function InputNilaiAlquranClient() {
 
             <div className="p-3 sm:p-6">
                 <div className="mb-6 anim-fade-up">
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-                        Input Nilai <span className="text-orange-600">Al-Qur'an</span>
-                    </h1>
-                    <p className="mt-1 text-sm text-gray-600">
-                        Kelola nilai komponen & rapor siswa per mata pelajaran dan kelompok
-                    </p>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Input Nilai <span className="text-orange-600">Al-Qur'an</span></h1>
+                    <p className="mt-1 text-sm text-gray-600">Kelola nilai komponen & rapor siswa per mata pelajaran dan kelompok</p>
                 </div>
 
                 <FilterBar
                     selectedMapel={h.selectedMapel}
                     setSelectedMapel={h.setSelectedMapel}
+                    mapelList={h.mapelList}
                     selectedKelompok={h.selectedKelompok}
                     setSelectedKelompok={h.setSelectedKelompok}
-                    mapelList={h.mapelList}
                     kelompokList={h.kelompokList}
                     searchQuery={h.searchQuery}
                     setSearchQuery={h.setSearchQuery}
@@ -106,71 +95,48 @@ export default function InputNilaiAlquranClient() {
                 />
 
                 <div className="mb-6 space-y-3">
-                    {/* Periode terkunci / belum aktif */}
                     {h.isReadOnly && (
                         <div className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100">
-                                <Lock className="h-4 w-4 text-gray-500" />
-                            </div>
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100"><Lock className="h-4 w-4 text-gray-500" /></div>
                             <div className="flex-1">
-                                <p className="text-sm font-bold text-gray-700">
-                                    {h.readOnlyReason === "locked" ? "Periode Selesai" : "Periode Belum Aktif"}
-                                </p>
-                                <p className="mt-0.5 text-xs text-gray-500">
-                                    {h.readOnlyReason === "locked" ? "Data dikunci." : "Hubungi admin."}
-                                </p>
+                                <p className="text-sm font-bold text-gray-700">{h.readOnlyReason === "locked" ? "Periode Selesai" : "Periode Belum Aktif"}</p>
+                                <p className="mt-0.5 text-xs text-gray-500">{h.readOnlyReason === "locked" ? "Data dikunci." : "Hubungi admin."}</p>
                             </div>
                         </div>
                     )}
 
-                    {/* ⚠️ Bobot belum diatur → input TERKUNCI */}
-                    {h.selectedMapel !== null && h.selectedKelompok !== null && !h.bobotSudahDiatur && (
-                        <div key={`bobot-${animKey}`} className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100">
-                                <Lock className="h-4 w-4 text-amber-700" />
-                            </div>
+                    {!h.bobotSudahDiatur && h.selectedMapel && h.selectedKelompok && (
+                        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 anim-fade-up">
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100"><Lock className="h-4 w-4 text-amber-700" /></div>
                             <div className="flex-1">
                                 <p className="text-sm font-bold text-amber-800">Input Nilai Belum Bisa Dilakukan</p>
-                                <p className="mt-1 text-xs text-amber-800/90">
-                                    Pembobotan belum 100% (saat ini <strong>{h.statusKategori?.bobot?.total ?? 0}%</strong>). Lengkapi di <strong>Atur Penilaian → Bobot</strong>.
-                                </p>
+                                <p className="mt-1 text-xs text-amber-800/90">Pembobotan belum 100% (saat ini <strong>{h.statusKategori?.bobot?.total ?? 0}%</strong>). Lengkapi di <strong>Atur Penilaian → Bobot</strong>.</p>
                             </div>
                         </div>
                     )}
 
-                    {/* ⚠️ Kategori belum lengkap → input TERKUNCI */}
-                    {h.kategoriBelumLengkap && (
-                        <div key={`kategori-${animKey}`} className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-100">
-                                <Lock className="h-4 w-4 text-red-700" />
-                            </div>
+                    {h.kategoriBelumLengkap && h.selectedMapel && h.selectedKelompok && (
+                        <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 anim-fade-up">
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-100"><Lock className="h-4 w-4 text-red-700" /></div>
                             <div className="flex-1">
                                 <p className="text-sm font-bold text-red-800">Input Nilai Belum Bisa Dilakukan</p>
-                                <p className="mt-1 text-xs text-red-800/90">
-                                    Kategori rapor belum lengkap (rentang <strong>{h.celahAktif.join(", ")}</strong> kosong). Lengkapi di <strong>Atur Penilaian → Kategori</strong>.
-                                </p>
+                                <p className="mt-1 text-xs text-red-800/90">Kategori rapor belum lengkap (rentang <strong>{h.celahAktif.join(", ")}</strong> kosong). Lengkapi di <strong>Atur Penilaian → Kategori</strong>.</p>
                             </div>
                         </div>
                     )}
 
-                    {/* Info mode PTS */}
                     {h.jenisPenilaianAktif === "PTS" && (
-                        <div key={`mode-pts-${animKey}`} className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100">
-                                <TrendingUp className="h-4 w-4 text-orange-700" />
-                            </div>
+                        <div className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 anim-fade-up">
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-100"><TrendingUp className="h-4 w-4 text-orange-700" /></div>
                             <div className="flex-1">
                                 <p className="text-sm font-bold text-orange-800">Mode Input: PTS</p>
                                 <p className="mt-0.5 text-xs text-gray-600">PTS = 100%. Hanya komponen PTS yang diisi.</p>
                             </div>
                         </div>
                     )}
-                    {/* Info mode PAS */}
                     {h.jenisPenilaianAktif === "PAS" && (
-                        <div key={`mode-pas-${animKey}`} className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 anim-fade-up">
-                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-green-100">
-                                <CheckCircle2 className="h-4 w-4 text-green-700" />
-                            </div>
+                        <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 anim-fade-up">
+                            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-green-100"><CheckCircle2 className="h-4 w-4 text-green-700" /></div>
                             <div className="flex-1">
                                 <p className="text-sm font-bold text-green-800">Mode Input: PAS</p>
                                 <p className="mt-0.5 text-xs text-gray-600">PTS terkunci. Hanya UH & PAS diisi.</p>
@@ -179,19 +145,18 @@ export default function InputNilaiAlquranClient() {
                     )}
                 </div>
 
-                {/* ✅ Key animasi: fade-up setiap ganti mapel/kelompok */}
-                <NilaiTable
-                    key={animKey}
-                    dataLoading={h.dataLoading}
-                    currentSiswa={h.filteredSiswa}
-                    komponenList={h.komponenList}
-                    jenisPenilaianAktif={h.jenisPenilaianAktif}
-                    isReadOnly={h.isReadOnly}
-                    konfigurasiBelumLengkap={h.konfigurasiBelumLengkap}
-                    searchQuery={h.searchQuery}
-                    onDetail={h.handleDetail}
-                    onEdit={h.handleEdit}
-                />
+                <div key={`input-nilai-gaq-${h.selectedMapel ?? 'none'}-${h.selectedKelompok ?? 'none'}`} className="anim-fade-up">
+                    <NilaiTable
+                        dataLoading={h.dataLoading}
+                        currentSiswa={h.filteredSiswa}
+                        komponenList={h.komponenList}
+                        jenisPenilaian={h.jenisPenilaianAktif || "PTS"}
+                        isReadOnly={h.isReadOnly}
+                        searchQuery={h.searchQuery}
+                        onDetail={h.handleDetail}
+                        onEdit={h.handleEdit}
+                    />
+                </div>
             </div>
         </div>
     );

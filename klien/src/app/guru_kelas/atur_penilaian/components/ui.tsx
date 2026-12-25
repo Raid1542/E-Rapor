@@ -1,7 +1,7 @@
 /**
  * Nama File: ui.tsx
  * Fungsi: GlobalStyles untuk Atur Penilaian GK.
- *         Update: tambah .row-in untuk animasi baris tabel.
+ *         IDENTIK dengan GBS.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -22,9 +22,8 @@ export const GlobalStyles = () => (
         .anim-slide-right { animation: slideRight 0.3s ease forwards; opacity: 0; }
         .anim-float { animation: float 3s ease-in-out infinite; }
         .anim-pop { animation: pop 0.3s ease; }
-        .row-in { animation: fadeIn 0.25s ease forwards; opacity: 0; }
         @media (prefers-reduced-motion: reduce) {
-            .anim-fade-up, .anim-fade-in, .anim-scale-in, .anim-slide-right, .anim-float, .anim-pop, .row-in {
+            .anim-fade-up, .anim-fade-in, .anim-scale-in, .anim-slide-right, .anim-float, .anim-pop {
                 animation: none !important; opacity: 1 !important;
             }
         }

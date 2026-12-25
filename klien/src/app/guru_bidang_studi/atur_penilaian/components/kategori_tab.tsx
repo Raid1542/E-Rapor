@@ -1,8 +1,10 @@
 /**
  * Nama File: kategori_tab.tsx
- * Fungsi: Tab Kategori — tabel & tombol edit (dumb component).
+ * Fungsi: Tab Kategori — tabel & tombol edit untuk GBS.
+ *         STRUKTUR 100% IDENTIK dengan kategori_tab.tsx GK.
+ *         Guard: "Pilih Mapel & Kelas" (karena GBS butuh 2 dropdown).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
@@ -11,8 +13,8 @@ import { BookOpen, Pencil, AlertTriangle } from "lucide-react";
 import { KategoriItem, CoverageInfo } from "./types";
 
 interface KategoriTabProps {
-    selectedKelas: number | null;
     selectedMapel: number | null;
+    selectedKelas: number | null;
     isReadOnly: boolean;
     kategoriList: KategoriItem[];
     kategoriLoading: boolean;
@@ -20,15 +22,16 @@ interface KategoriTabProps {
     onEditAll: () => void;
 }
 
-export const KategoriTab = ({ selectedKelas, selectedMapel, isReadOnly, kategoriList, kategoriLoading, coverageInfo, onEditAll }: KategoriTabProps) => {
+export const KategoriTab = ({ selectedMapel, selectedKelas, isReadOnly, kategoriList, kategoriLoading, coverageInfo, onEditAll }: KategoriTabProps) => {
+    // ✅ Guard: belum pilih mapel/kelas → dashed box IDENTIK dengan GK
     if (selectedMapel === null || selectedKelas === null) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-16 text-center anim-scale-in">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                     <BookOpen size={32} className="text-orange-300" />
                 </div>
-                <p className="text-lg font-bold text-gray-500">{selectedMapel === null ? "Pilih Mata Pelajaran" : "Pilih Kelas"}</p>
-                <p className="mt-1 text-sm text-gray-400">{selectedMapel === null ? "Pilih mata pelajaran untuk melihat kategori." : "Pilih kelas untuk melihat kategori."}</p>
+                <p className="text-lg font-bold text-gray-500">Pilih Mata Pelajaran & Kelas</p>
+                <p className="mt-1 text-sm text-gray-400">Pilih mapel dan kelas untuk melihat kategori.</p>
             </div>
         );
     }
@@ -69,8 +72,8 @@ export const KategoriTab = ({ selectedKelas, selectedMapel, isReadOnly, kategori
                 </button>
             </div>
 
-            {/* TABEL KATEGORI — Style Al-Qur'an (pakai <table>) */}
-            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up" style={{ minHeight: '300px' }}>
+            {/* TABEL — Struktur 100% identik GK */}
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
                         <thead>
@@ -104,7 +107,7 @@ export const KategoriTab = ({ selectedKelas, selectedMapel, isReadOnly, kategori
                                 </tr>
                             ) : (
                                 kategoriList.slice().sort((a, b) => b.max_nilai - a.max_nilai).map((k, index) => (
-                                    <tr key={k.id} className="transition-colors duration-150 hover:bg-orange-50/60 row-in" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
+                                    <tr key={k.id} className="transition-colors duration-150 hover:bg-orange-50/60">
                                         <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-gray-700">{index + 1}</td>
                                         <td className="px-4 py-3.5 text-center">
                                             <span className="inline-block whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">

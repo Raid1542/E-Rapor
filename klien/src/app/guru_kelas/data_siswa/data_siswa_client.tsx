@@ -1,8 +1,10 @@
-/*
+/**
  * Nama File: data_siswa_client.tsx
  * Fungsi: Induk Data Siswa Guru Kelas — state, fetch, layout.
+ *         FIX: Update mapping response sesuai format backend baru.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 14 Desember 2026
+ * Update: 20 Des 2026 - Fix response mapping (data.data.siswa & data.data.kelas_nama)
  */
 
 "use client";
@@ -49,7 +51,8 @@ export default function DataSiswaGKClient() {
                 if (res.ok) {
                     const data = await res.json();
                     if (data.success) {
-                        const mapped: SiswaItem[] = (data.data || []).map((s: any) => ({
+                        // ✅ FIX: Akses data.data.siswa (bukan data.data langsung)
+                        const mapped: SiswaItem[] = (data.data?.siswa || []).map((s: any) => ({
                             id: s.id,
                             nis: s.nis || "-",
                             nisn: s.nisn || "-",
@@ -63,7 +66,9 @@ export default function DataSiswaGKClient() {
                         }));
                         setSiswaList(mapped);
                         setFilteredSiswa(mapped);
-                        setKelasNama(data.kelas_nama || "Kelas Anda");
+                        
+                        // ✅ FIX: Akses data.data.kelas_nama (bukan data.kelas_nama)
+                        setKelasNama(data.data?.kelas_nama || "Kelas Anda");
                     } else {
                         showModal({ type: "error", title: "Gagal Memuat", message: data.message || "Terjadi kesalahan" });
                     }
@@ -138,6 +143,22 @@ export default function DataSiswaGKClient() {
         );
     }
 
+    // ✅ Loading spinner saat pertama load
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <GlobalStyles />
+                <div className="flex flex-col items-center gap-3 anim-fade-in">
+                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-orange-50">
+                        <AlertCircle size={40} className="text-orange-300" />
+                    </div>
+                    <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" />
+                    <p className="text-sm font-semibold text-gray-600">Memuat data siswa...</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-gray-50">
             <GlobalStyles />
@@ -160,7 +181,7 @@ export default function DataSiswaGKClient() {
                 />
 
                 <SiswaTable
-                    dataLoading={dataLoading || loading}
+                    dataLoading={dataLoading}
                     currentSiswa={filteredSiswa}
                     searchQuery={searchQuery}
                     onDetail={handleDetail}

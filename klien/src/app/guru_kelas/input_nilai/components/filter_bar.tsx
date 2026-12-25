@@ -1,7 +1,8 @@
 /**
  * Nama File: filter_bar.tsx
- * Fungsi: Dropdown mapel + Search + tombol Import.
+ * Fungsi: Dropdown mapel + Search + tombol Import untuk Guru Kelas.
  *         Seragam dengan filter_bar catatan wali + tambah dropdown mapel.
+ *         Update: 20 Des 2026 - Tambah animasi fade-up saat dropdown mapel berubah.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -44,8 +45,8 @@ export const FilterBar = ({
     return (
         <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
             <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5 sm:px-6">
-                {/* Dropdown Mapel */}
-                <div className="mb-4">
+                {/* ✅ Dropdown Mapel dengan animasi fade-up saat berubah */}
+                <div key={`mapel-${selectedMapel ?? 'none'}`} className="mb-4 anim-fade-up">
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
                     <select
                         value={selectedMapel !== null ? String(selectedMapel) : ""}
@@ -71,9 +72,9 @@ export const FilterBar = ({
                     </select>
                 </div>
 
-                {/* Search & Import */}
+                {/* ✅ Search & Import dengan animasi fade-up saat mapel berubah */}
                 {selectedMapel !== null && (
-                    <div className="flex flex-col items-start justify-between gap-4 border-t border-gray-200 pt-4 lg:flex-row lg:items-center">
+                    <div key={`search-${selectedMapel}`} className="flex flex-col items-start justify-between gap-4 border-t border-gray-200 pt-4 lg:flex-row lg:items-center anim-fade-up">
                         <div className="relative w-full lg:w-96">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                             <input

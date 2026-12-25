@@ -1,14 +1,63 @@
 /**
  * Nama File: modals.tsx
- * Fungsi: KategoriEditModal untuk Atur Penilaian GBS.
+ * Fungsi: Modal edit Kategori untuk GBS.
+ *         FIX: Hapus info box "Aturan:" dan subtitle redundan.
+ *         Aturan sudah dijelaskan via error per baris saat user salah input.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 18 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
 
-import { X, AlertTriangle, AlertCircle, CheckCircle2, Plus, Trash2, Save, Info } from "lucide-react";
-import { BatchKategoriItem, MAX_CHAR, validateBatchKategori, getRowErrors, hasOverLimit } from "./types";
+import { X, AlertTriangle, AlertCircle, CheckCircle2, Plus, Trash2, Save } from "lucide-react";
+import { BatchKategoriItem } from "./types";
+
+const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200";
+
+const getRowErrors = (k: BatchKategoriItem): string[] => {
+    const errors: string[] = [];
+    if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) {
+        errors.push("Nilai min/max harus angka");
+    } else if (k.min_nilai >= k.max_nilai) {
+        errors.push(`Min (${k.min_nilai}) harus lebih kecil dari Max (${k.max_nilai})`);
+    } else if (k.max_nilai - k.min_nilai < 3) {
+        errors.push(`Rentang terlalu sempit (selisih min & max minimal 3, mis. 0–3)`);
+    }
+    if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push("Deskripsi minimal 3 karakter");
+    return errors;
+};
+
+const validateBatchKategori = (batch: BatchKategoriItem[]): { valid: boolean; errors: string[] } => {
+    const errors: string[] = [];
+    if (batch.length === 0) return { valid: false, errors: ["Tambahkan minimal 1 kategori."] };
+    batch.forEach((k, i) => {
+        if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
+        else {
+            if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus di antara 0 dan 100.`);
+            if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min (${k.min_nilai}) harus < Max (${k.max_nilai}).`);
+            else if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Rentang terlalu sempit (selisih minimal 3, mis. 0–3).`);
+        }
+        if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
+        else if (k.deskripsi.trim().length > 190) errors.push(`Baris ${i + 1}: Deskripsi maksimal 190 karakter.`);
+    });
+    const sorted = [...batch].sort((a, b) => a.min_nilai - b.min_nilai);
+    const overlapDetails: string[] = [];
+    for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 1; j < sorted.length; j++) {
+            const a = sorted[i];
+            const b = sorted[j];
+            if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
+                overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}–${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}–${b.max_nilai})`);
+            }
+        }
+    }
+    if (overlapDetails.length > 0) {
+        const contoh = overlapDetails.slice(0, 3).join("\n");
+        const lebihBanyak = overlapDetails.length > 3 ? `\n... dan ${overlapDetails.length - 3} konflik lainnya` : "";
+        errors.push(`Rentang nilai saling tumpang tindih:\n${contoh}${lebihBanyak}`);
+    }
+    return { valid: errors.length === 0, errors };
+};
 
 interface KategoriEditModalProps {
     isOpen: boolean;
@@ -22,45 +71,37 @@ interface KategoriEditModalProps {
     onConfirmSave: () => void;
 }
 
-const inputCls = "w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200";
-
 export const KategoriEditModal = ({ isOpen, closing, kategoriList, isSaving, onClose, onAdd, onRemove, onUpdate, onConfirmSave }: KategoriEditModalProps) => {
     if (!isOpen) return null;
     const validation = validateBatchKategori(kategoriList);
-    const anyOverLimit = kategoriList.some((k) => hasOverLimit(k.deskripsi, MAX_CHAR.akademik));
 
     return (
         <div className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
             <div className={`relative w-full max-w-2xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl transition-all duration-200 ${closing ? "scale-95 opacity-0" : "scale-100 opacity-100"}`}>
+                {/* ====== HEADER ====== */}
                 <div className="flex items-center justify-between bg-gradient-to-r from-orange-600 to-orange-500 px-4 py-4 sm:px-6">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/20">
-                            <CheckCircle2 size={20} className="text-white" />
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
                         </div>
                         <div className="min-w-0">
                             <h2 className="text-base font-bold text-white">Edit Kategori Akademik</h2>
                             <p className="mt-0.5 truncate text-xs text-white/80">Kelola semua kategori sekaligus</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition-colors hover:bg-white/30">
-                        <X size={16} />
-                    </button>
+                    <button onClick={onClose} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition-colors hover:bg-white/30"><X size={16} /></button>
                 </div>
 
-                <div className="max-h-[calc(90vh-140px)] space-y-5 overflow-y-auto p-4 sm:p-6 anim-fade-up" style={{ animationDelay: "0.15s" }}>
-                    <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
-                        <Info size={18} className="mt-0.5 flex-shrink-0 text-blue-700" />
-                        <p className="text-xs text-blue-800"><strong>Validasi:</strong> range 0-100 lengkap tanpa overlap, minimal 3 poin per kategori.</p>
-                    </div>
-
+                {/* ====== BODY ====== */}
+                <div className="max-h-[calc(90vh-140px)] space-y-4 overflow-y-auto p-4 sm:p-6 anim-fade-up" style={{ animationDelay: "0.15s" }}>
+                    {/* ✅ Header Kategori — TANPA subtitle redundan */}
                     <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-gray-700">Kategori ({kategoriList.length})</h3>
-                        <button onClick={onAdd} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-100">
-                            <Plus size={14} /> Tambah Baris
-                        </button>
+                        <button onClick={onAdd} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-100"><Plus size={14} /> Tambah Baris</button>
                     </div>
 
+                    {/* ====== DAFTAR KATEGORI ====== */}
                     <div className="space-y-3">
                         {kategoriList.length === 0 && (
                             <div className="rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-6 text-center">
@@ -74,18 +115,11 @@ export const KategoriEditModal = ({ isOpen, closing, kategoriList, isSaving, onC
                                 <div key={index} className={`rounded-xl border-2 p-5 transition-all ${errors.length > 0 ? "border-red-400 bg-red-50" : "border-orange-200 bg-white"}`}>
                                     <div className="mb-4 flex items-center justify-between">
                                         <div className="flex items-center gap-3">
-                                            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-orange-200">
-                                                <span className="text-sm font-bold text-orange-800">{index + 1}</span>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-bold text-gray-900">Kategori {index + 1}</p>
-                                                <p className="text-xs text-gray-500">Range nilai & deskripsi</p>
-                                            </div>
+                                            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-orange-200"><span className="text-sm font-bold text-orange-800">{index + 1}</span></div>
+                                            <div className="min-w-0"><p className="text-sm font-bold text-gray-900">Kategori {index + 1}</p><p className="text-xs text-gray-500">Range nilai & deskripsi</p></div>
                                         </div>
                                         {kategoriList.length > 1 && (
-                                            <button onClick={() => onRemove(index)} className="rounded-lg border border-red-200 bg-red-50 p-2 text-red-600 transition-colors hover:bg-red-100">
-                                                <Trash2 size={16} />
-                                            </button>
+                                            <button onClick={() => onRemove(index)} className="rounded-lg border border-red-200 bg-red-50 p-2 text-red-600 transition-colors hover:bg-red-100"><Trash2 size={16} /></button>
                                         )}
                                     </div>
                                     <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
@@ -102,43 +136,34 @@ export const KategoriEditModal = ({ isOpen, closing, kategoriList, isSaving, onC
                                         <label className="mb-1.5 block text-xs font-bold text-gray-700">Deskripsi <span className="text-red-500">*</span></label>
                                         <textarea rows={3} value={kategori.deskripsi} onChange={(e) => onUpdate(index, "deskripsi", e.target.value)} className={`${inputCls} resize-none placeholder:text-gray-400`} placeholder="Contoh: Mumtaz — Siswa mampu membaca dengan tartil." />
                                         <div className="mt-1 text-[10px] font-semibold">
-                                            <span className={(kategori.deskripsi || "").length > MAX_CHAR.akademik ? "text-red-600" : (kategori.deskripsi || "").length > MAX_CHAR.akademik * 0.85 ? "text-orange-600" : "text-gray-400"}>
-                                                {(kategori.deskripsi || "").length}/{MAX_CHAR.akademik} karakter
+                                            <span className={(kategori.deskripsi || "").length > 190 ? "text-red-600" : (kategori.deskripsi || "").length > 170 ? "text-orange-600" : "text-gray-400"}>
+                                                {(kategori.deskripsi || "").length}/190 karakter
                                             </span>
                                         </div>
                                     </div>
+                                    {/* ✅ Error per baris — ini yang menjelaskan aturan saat user salah */}
                                     {errors.length > 0 && (
-                                        <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-200 bg-white p-2 text-xs text-red-700">
-                                            <AlertCircle size={12} /> {errors.join(" | ")}
-                                        </div>
+                                        <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-white p-2 text-xs text-red-700"><AlertCircle size={12} className="mt-0.5 flex-shrink-0" /> <span>{errors.join(" | ")}</span></div>
                                     )}
                                 </div>
                             );
                         })}
                     </div>
 
+                    {/* ✅ Status box — tetap ada sebagai ringkasan saat submit */}
                     <div className={`flex items-start gap-2 rounded-xl border p-3 ${validation.valid ? "border-green-200 bg-green-50 text-green-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
                         {validation.valid ? <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />}
                         <div className="flex-1">
-                            <strong>Status:</strong> {validation.valid ? "Semua kategori valid dan siap disimpan" : `Ada ${validation.errors.length} error:`}
+                            <strong>Status:</strong> {validation.valid ? "Semua kategori valid dan siap disimpan" : `Ada ${validation.errors.length} masalah yang perlu diperbaiki:`}
                             {!validation.valid && (<ul className="mt-1 space-y-0.5 text-xs">{validation.errors.map((e, i) => <li key={i}>• {e}</li>)}</ul>)}
                         </div>
                     </div>
                 </div>
 
+                {/* ====== FOOTER ====== */}
                 <div className="flex justify-end border-t border-gray-100 bg-gray-50 px-4 py-4 sm:px-6">
-                    <button onClick={onConfirmSave} disabled={isSaving || anyOverLimit} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
-                        {isSaving ? (
-                            <>
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                                Menyimpan...
-                            </>
-                        ) : (
-                            <>
-                                <Save size={16} />
-                                Simpan {kategoriList.length} Kategori
-                            </>
-                        )}
+                    <button onClick={onConfirmSave} disabled={isSaving} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-95 disabled:opacity-50">
+                        {isSaving ? (<><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />Menyimpan...</>) : (<><Save size={16} />Simpan {kategoriList.length} Kategori</>)}
                     </button>
                 </div>
             </div>

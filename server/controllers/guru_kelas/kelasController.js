@@ -1,8 +1,10 @@
 /**
  * Nama File: kelasController.js
  * Fungsi: Controller untuk guru kelas - data kelas, siswa, dan progress penilaian.
+ * FIX: Standarisasi response format (semua field di dalam objek data).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
+ * Update: 20 Des 2026 - Fix format response agar konsisten
  */
 
 const db = require("../../config/db");
@@ -18,26 +20,26 @@ exports.getKelasSaya = async (req, res) => {
 
         const [rows] = await db.execute(
             `SELECT 
-        k.id_kelas,
-        k.nama_kelas,
-        COUNT(DISTINCT sk.siswa_id) AS jumlah_siswa
-        FROM guru_kelas gk
-        INNER JOIN kelas k ON gk.kelas_id = k.id_kelas
-        LEFT JOIN siswa_kelas sk ON k.id_kelas = sk.kelas_id 
-        AND sk.id_tahun_ajaran_induk = ?
-        WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?
-        GROUP BY k.id_kelas, k.nama_kelas`,
+                k.id_kelas,
+                k.nama_kelas,
+                COUNT(DISTINCT sk.siswa_id) AS jumlah_siswa
+            FROM guru_kelas gk
+            INNER JOIN kelas k ON gk.kelas_id = k.id_kelas
+            LEFT JOIN siswa_kelas sk ON k.id_kelas = sk.kelas_id 
+                AND sk.id_tahun_ajaran_induk = ?
+            WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?
+            GROUP BY k.id_kelas, k.nama_kelas`,
             [idInduk, userId, semesterId],
         );
 
         if (rows.length === 0) {
             return res.status(404).json({
                 success: false,
-                message:
-                    "Anda belum ditugaskan sebagai guru kelas pada tahun ajaran ini.",
+                message: "Anda belum ditugaskan sebagai guru kelas pada tahun ajaran ini.",
             });
         }
 
+        // ✅ Format sudah benar (semua di dalam data)
         res.json({
             success: true,
             data: {
@@ -57,6 +59,7 @@ exports.getKelasSaya = async (req, res) => {
 
 /**
  * GET /siswa - Ambil daftar siswa di kelas yang diampu guru.
+ * ✅ FIX: kelas_nama dipindah ke dalam data
  */
 exports.getSiswaByKelas = async (req, res) => {
     try {
@@ -74,17 +77,16 @@ exports.getSiswaByKelas = async (req, res) => {
         // Ambil kelas guru
         const [guruKelasRows] = await db.execute(
             `SELECT gk.kelas_id, k.nama_kelas, k.fase
-        FROM guru_kelas gk
-        JOIN kelas k ON gk.kelas_id = k.id_kelas
-        WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
+             FROM guru_kelas gk
+             JOIN kelas k ON gk.kelas_id = k.id_kelas
+             WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
             [userId, semesterId],
         );
 
         if (guruKelasRows.length === 0) {
             return res.status(404).json({
                 success: false,
-                message:
-                    "Anda tidak memiliki kelas yang diampu pada semester ini.",
+                message: "Anda tidak memiliki kelas yang diampu pada semester ini.",
             });
         }
 
@@ -93,26 +95,29 @@ exports.getSiswaByKelas = async (req, res) => {
         // Ambil siswa di kelas
         const [siswaRows] = await db.execute(
             `SELECT
-        s.id_siswa AS id,
-        s.nis, s.nisn, s.nama_lengkap AS nama,
-        s.tempat_lahir, s.tanggal_lahir, s.jenis_kelamin, s.status,
-        ? AS kelas,
-        ? AS fase
-    FROM siswa s
-    JOIN siswa_kelas sk ON s.id_siswa = sk.siswa_id
-    WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ? 
-    AND s.status = 'aktif'
-    ORDER BY s.nama_lengkap`,
+                s.id_siswa AS id,
+                s.nis, s.nisn, s.nama_lengkap AS nama,
+                s.tempat_lahir, s.tanggal_lahir, s.jenis_kelamin, s.status,
+                ? AS kelas,
+                ? AS fase
+            FROM siswa s
+            JOIN siswa_kelas sk ON s.id_siswa = sk.siswa_id
+            WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ? 
+                AND s.status = 'aktif'
+            ORDER BY s.nama_lengkap`,
             [nama_kelas, fase, kelas_id, idInduk],
         );
 
+        // ✅ FIX: kelas_nama dipindah ke dalam data
         res.json({
             success: true,
-            kelas_nama: nama_kelas,
-            data: siswaRows.map((row) => ({
-                ...row,
-                statusSiswa: row.status || "aktif",
-            })),
+            data: {
+                kelas_nama: nama_kelas,
+                siswa: siswaRows.map((row) => ({
+                    ...row,
+                    statusSiswa: row.status || "aktif",
+                })),
+            },
         });
     } catch (err) {
         console.error("Error getSiswaByKelas:", err);
@@ -125,6 +130,7 @@ exports.getSiswaByKelas = async (req, res) => {
 
 /**
  * GET /progress-penilaian - Ambil progress penilaian per mata pelajaran.
+ * ✅ FIX: jenis_penilaian dipindah ke dalam data
  */
 exports.getProgressPenilaian = async (req, res) => {
     try {
@@ -135,7 +141,7 @@ exports.getProgressPenilaian = async (req, res) => {
         // Ambil kelas guru
         const [guruKelasRows] = await db.execute(
             `SELECT gk.kelas_id FROM guru_kelas gk 
-        WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
+             WHERE gk.user_id = ? AND gk.tahun_ajaran_id = ?`,
             [userId, semesterId],
         );
 
@@ -174,38 +180,33 @@ exports.getProgressPenilaian = async (req, res) => {
         // Hitung progress per mapel
         const [progressRows] = await db.execute(
             `SELECT 
-        mp.id_mata_pelajaran,
-        mp.nama_mapel,
-        mp.kode_mapel,
-        COALESCE(mp.jenis, 'wajib') AS jenis,
-        (SELECT COUNT(*) FROM siswa_kelas sk 
-            WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ?) AS total_siswa,
-        (SELECT COUNT(*) FROM nilai_rapor nr 
-            WHERE nr.mapel_id = mp.id_mata_pelajaran 
-            AND nr.tahun_ajaran_id = ?
-            AND nr.semester = ?
-            AND nr.jenis_penilaian = ?
-            AND nr.nilai_rapor IS NOT NULL
-            AND nr.siswa_id IN (
-            SELECT sk.siswa_id FROM siswa_kelas sk 
-            WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ?
-            )) AS sudah_dinilai
-        FROM mata_pelajaran mp
-        WHERE mp.id_mata_pelajaran IN (
-        SELECT p.mapel_id FROM pembelajaran p 
-        WHERE p.kelas_id = ? AND p.tahun_ajaran_id = ?
-        )
-        ORDER BY mp.id_mata_pelajaran ASC`,
+                mp.id_mata_pelajaran,
+                mp.nama_mapel,
+                mp.kode_mapel,
+                COALESCE(mp.jenis, 'wajib') AS jenis,
+                (SELECT COUNT(*) FROM siswa_kelas sk 
+                    WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ?) AS total_siswa,
+                (SELECT COUNT(*) FROM nilai_rapor nr 
+                    WHERE nr.mapel_id = mp.id_mata_pelajaran 
+                    AND nr.tahun_ajaran_id = ?
+                    AND nr.semester = ?
+                    AND nr.jenis_penilaian = ?
+                    AND nr.nilai_rapor IS NOT NULL
+                    AND nr.siswa_id IN (
+                        SELECT sk.siswa_id FROM siswa_kelas sk 
+                        WHERE sk.kelas_id = ? AND sk.id_tahun_ajaran_induk = ?
+                    )) AS sudah_dinilai
+            FROM mata_pelajaran mp
+            WHERE mp.id_mata_pelajaran IN (
+                SELECT p.mapel_id FROM pembelajaran p 
+                WHERE p.kelas_id = ? AND p.tahun_ajaran_id = ?
+            )
+            ORDER BY mp.id_mata_pelajaran ASC`,
             [
-                kelasId,
-                idInduk,
-                semesterId,
-                semesterAktif,
-                jenisPenilaianAktif,
-                kelasId,
-                idInduk,
-                kelasId,
-                semesterId,
+                kelasId, idInduk,
+                semesterId, semesterAktif, jenisPenilaianAktif,
+                kelasId, idInduk,
+                kelasId, semesterId,
             ],
         );
 
@@ -220,10 +221,13 @@ exports.getProgressPenilaian = async (req, res) => {
             jenis: row.jenis,
         }));
 
+        // ✅ FIX: jenis_penilaian dipindah ke dalam data
         res.json({
             success: true,
-            data,
-            jenis_penilaian: jenisPenilaianAktif,
+            data: {
+                progress: data,
+                jenis_penilaian: jenisPenilaianAktif,
+            },
         });
     } catch (err) {
         console.error("Error getProgressPenilaian:", err);

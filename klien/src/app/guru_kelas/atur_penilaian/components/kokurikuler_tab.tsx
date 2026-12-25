@@ -1,7 +1,7 @@
 /**
  * Nama File: kokurikuler_tab.tsx
- * Fungsi: Tab Kokurikuler — tabel & tombol edit.
- *         STRUKTUR 100% IDENTIK dengan kategori_tab.tsx (tanpa minHeight).
+ * Fungsi: Tab Kokurikuler untuk GK.
+ *         Adaptasi dari GBS: tambah dropdown Aspek + filter PTS (Mutaba'ah only).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -13,8 +13,8 @@ import { KategoriKokurikulerItem, AspekItem, CoverageAspekInfo } from "./types";
 
 interface KokurikulerTabProps {
     selectedAspek: number | null;
-    aspekList: AspekItem[];
     setSelectedAspek: (id: number | null) => void;
+    aspekList: AspekItem[];
     isReadOnly: boolean;
     kategoriList: KategoriKokurikulerItem[];
     kategoriLoading: boolean;
@@ -24,7 +24,7 @@ interface KokurikulerTabProps {
 }
 
 export const KokurikulerTab = ({
-    selectedAspek, aspekList, setSelectedAspek, isReadOnly, kategoriList,
+    selectedAspek, setSelectedAspek, aspekList, isReadOnly, kategoriList,
     kategoriLoading, coverageInfo, onEditAll, isPTSActive,
 }: KokurikulerTabProps) => {
     const filteredAspekList = isPTSActive ? aspekList.filter(a => a.kode === "MUTABAAH_YAUMIYAH") : aspekList;
@@ -108,7 +108,6 @@ export const KokurikulerTab = ({
                 </button>
             </div>
 
-            {/* TABEL — Struktur 100% identik kategori_tab.tsx */}
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">

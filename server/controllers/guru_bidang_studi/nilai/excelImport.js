@@ -1,8 +1,11 @@
 /**
  * Nama File: excelImport.js
  * Fungsi: Parsing & import nilai dari Excel untuk GBS.
+ *         Return structured errors untuk memudahkan generate CSV di frontend.
+ *         STRUKTUR 100% IDENTIK dengan excelImport.js Guru Kelas.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
+ * Update: 20 Des 2026 - Errors return structured data (row, nis, nama, komponen, nilai, alasan)
  */
 
 const ExcelJS = require('exceljs');
@@ -11,7 +14,6 @@ const model = require('../../../models/guru_bidang_studi/penilaianNilaiModel');
 
 // ====== HELPERS ======
 
-// Parse Excel jadi array 2D
 const parseExcelToData = async (fileBuffer) => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(fileBuffer);
@@ -38,7 +40,6 @@ const parseExcelToData = async (fileBuffer) => {
     return data;
 };
 
-// Cari baris header (yang ada NIS + Nama)
 const findHeaderRow = (data) => {
     for (let i = 0; i < Math.min(10, data.length); i++) {
         const row = data[i].map(c => String(c).trim().toLowerCase());
@@ -47,7 +48,6 @@ const findHeaderRow = (data) => {
     return -1;
 };
 
-// Cek file punya minimal 1 nilai yang diisi
 const adaNilaiDiFile = (data, dataStartIndex, headers, komponenBolehUpdate) => {
     for (let i = dataStartIndex; i < data.length; i++) {
         const row = data[i];
@@ -62,25 +62,25 @@ const adaNilaiDiFile = (data, dataStartIndex, headers, komponenBolehUpdate) => {
     return false;
 };
 
-// Validasi 1 nilai cell
+// ✅ IDENTIK dengan GK
 const validateNilaiCell = (nilaiStr, namaKomponen, rowIndex) => {
     const nilai = parseFloat(nilaiStr);
-    if (isNaN(nilai)) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": bukan angka valid.` };
-    if (nilai < 0 || nilai > 100) return { error: `Baris ${rowIndex}, Kolom "${namaKomponen}": Nilai ${nilai} di luar rentang 0-100.` };
-    return { nilaiBulat: Math.floor(nilai) };
+    if (isNaN(nilai)) return { error: true, alasan: 'Bukan angka valid', nilaiRaw: nilaiStr, komponen: namaKomponen };
+    if (nilai < 0 || nilai > 100) return { error: true, alasan: `Nilai ${nilai} di luar rentang 0-100`, nilaiRaw: nilaiStr, komponen: namaKomponen };
+    return { error: false, nilaiBulat: Math.floor(nilai), komponen: namaKomponen };
 };
 
-// Proses 1 baris siswa
+// ✅ IDENTIK dengan GK
 const processRow = async ({ row, rowIndex, headers, idxNIS, idxNama, komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses }) => {
     const nis = String(row[idxNIS] || '').trim();
     const namaSiswa = String(row[idxNama] || '').trim();
 
-    if (!nis) return { skipped: true, warning: `Baris ${rowIndex}: NIS kosong untuk "${namaSiswa}".` };
-    if (nisDiproses.has(nis)) return { skipped: true, warning: `Baris ${rowIndex}: NIS "${nis}" DUPLIKAT.` };
+    if (!nis) return { skipped: true, warning: { row: rowIndex, nis: '-', nama: namaSiswa, komponen: '-', nilai: null, alasan: 'NIS kosong' } };
+    if (nisDiproses.has(nis)) return { skipped: true, warning: { row: rowIndex, nis, nama: namaSiswa, komponen: '-', nilai: null, alasan: 'NIS duplikat di file Excel' } };
     nisDiproses.add(nis);
 
     const siswa = siswaMapByNIS[nis];
-    if (!siswa) return { skipped: true, error: `Baris ${rowIndex}: Siswa dengan NIS "${nis}" tidak ditemukan.` };
+    if (!siswa) return { skipped: true, error: { row: rowIndex, nis, nama: namaSiswa, komponen: '-', nilai: null, alasan: 'NIS tidak ditemukan di kelas ini' } };
 
     const siswaId = siswa.id_siswa;
     let rowSavedCount = 0, updatedCount = 0;
@@ -92,7 +92,9 @@ const processRow = async ({ row, rowIndex, headers, idxNIS, idxNama, komponenBol
         if (nilaiStr === '' || nilaiStr === '-') continue;
 
         const validasi = validateNilaiCell(nilaiStr, k.nama_komponen, rowIndex);
-        if (validasi.error) return { skipped: true, error: validasi.error };
+        if (validasi.error) {
+            return { skipped: true, error: { row: rowIndex, nis, nama: namaSiswa, komponen: validasi.komponen, nilai: validasi.nilaiRaw, alasan: validasi.alasan } };
+        }
 
         const [checkExisting] = await connection.execute(
             `SELECT 1 FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND komponen_id = ? AND tahun_ajaran_id = ?`,
@@ -107,7 +109,6 @@ const processRow = async ({ row, rowIndex, headers, idxNIS, idxNama, komponenBol
     return { saved: rowSavedCount > 0, skipped: rowSavedCount === 0, updatedCount, rowSavedCount };
 };
 
-// Hitung ulang rapor & simpan untuk semua siswa yang diproses
 const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum, semesterId, kelasIdNum, jenis, semester, userId }) => {
     if (processedSiswaIds.length === 0) return;
 
@@ -140,22 +141,14 @@ const hitungDanSimpanRapor = async ({ processedSiswaIds, connection, mapelIdNum,
         const deskripsi = nilaiRapor !== null ? model.cariDeskripsi(nilaiRapor, katRows) : '';
         
         await model.upsertRapor(connection, {
-            siswaId,
-            mapelId: mapelIdNum,
-            kelasId: kelasIdNum,
-            semesterId,
-            semester,
-            jenis,
-            nilaiRapor,
-            deskripsi,
-            userId,
+            siswaId, mapelId: mapelIdNum, kelasId: kelasIdNum, semesterId,
+            semester, jenis, nilaiRapor, deskripsi, userId,
         });
     }
 };
 
 // ====== MAIN ======
 
-// Import nilai dari Excel (entry point)
 exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, semesterId, semester, indukId, userId, jenis }) => {
     const data = await parseExcelToData(fileBuffer);
     if (data.length < 2) throw new Error('File Excel kosong atau format tidak valid.');
@@ -199,8 +192,9 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
                 komponenBolehUpdate, siswaMapByNIS, connection, mapelIdNum, semesterId, userId, nisDiproses,
             });
 
-            if (result.error) { errors.push({ row: i + 1, message: result.error }); skippedCount++; }
-            else if (result.warning) { warnings.push({ row: i + 1, message: result.warning }); skippedCount++; }
+            // ✅ IDENTIK dengan GK
+            if (result.error) { errors.push(result.error); skippedCount++; }
+            else if (result.warning) { warnings.push(result.warning); skippedCount++; }
             else if (result.saved) { successCount++; totalNilaiDisimpan += result.rowSavedCount; totalNilaiDiupdate += result.updatedCount || 0; }
             else { skippedCount++; }
         }
@@ -212,13 +206,12 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
 
         let message = '';
         if (successCount > 0) {
-            message = `✅ Import berhasil! ${successCount} siswa diproses.\n`;
-            message += `📊 Detail: ${totalNilaiDisimpan} nilai disimpan/diperbarui (${totalNilaiDiupdate} nilai lama DITIMPA).\n\n`;
-            message += `ℹ️ CATATAN:\n- Kolom kosong TIDAK mengubah nilai lama.\n- Hanya kolom terisi yang diperbarui.`;
+            message = `Import berhasil! ${successCount} siswa diproses dengan ${totalNilaiDisimpan} nilai disimpan/diperbarui.`;
+            message += `\n\nCATATAN:\n- Kolom kosong TIDAK mengubah nilai lama.\n- Hanya kolom terisi yang diperbarui.`;
         } else {
-            message = '⚠️ Tidak ada data nilai yang berhasil diimport.';
+            message = 'Tidak ada data nilai yang berhasil diimport.';
         }
-        if (errors.length > 0) message += `\n\n❌ Ada ${errors.length} error.`;
+        if (errors.length > 0) message += `\n\nAda ${errors.length} error yang perlu diperbaiki.`;
 
         return {
             success: errors.length === 0 && successCount > 0,
@@ -230,8 +223,10 @@ exports.importNilaiFromExcel = async ({ fileBuffer, mapelIdNum, kelasIdNum, seme
                 dilewati: skippedCount,
                 total_nilai_disimpan: totalNilaiDisimpan,
                 total_nilai_diupdate: totalNilaiDiupdate,
-                errors: errors.length > 0 ? errors.slice(0, 20) : null,
-                warnings: warnings.length > 0 ? warnings : null,
+                // ✅ IDENTIK dengan GK
+                errors: errors.length > 0 ? errors.slice(0, 50) : null,
+                warnings: warnings.length > 0 ? warnings.slice(0, 10) : null,
+                periode: jenis,  // ✅ TAMBAH: untuk nama file CSV di frontend
             },
         };
     } catch (err) {

@@ -1,6 +1,7 @@
 /**
  * Nama File: guruBidangStudiRoutes.js
  * Fungsi: Route API guru bidang studi (profil, dashboard, atur penilaian, input nilai, import nilai).
+ * Update: 20 Des 2026 - Tambah route batch upsert kategori akademik
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 10 Juli 2026
  */
@@ -78,12 +79,10 @@ const uploadExcelNilai = multer({
 // MIDDLEWARE LOKAL
 // ==========================================================================
 
-// Terapkan autentikasi untuk SELURUH route di file ini
 router.use(authenticate);
 
 const guruBidangStudiOnly = authorize(['guru_bidang_studi']);
 
-// Safe handler: cegah error 500 jika controller tidak ditemukan
 const safeHandler = (fn) => {
     if (typeof fn !== 'function') {
         return (req, res) => res.status(501).json({
@@ -94,7 +93,6 @@ const safeHandler = (fn) => {
     return fn;
 };
 
-// Validasi ID parameter (harus angka positif)
 const validateIdParam = (paramName) => (req, res, next) => {
     const id = parseInt(req.params[paramName], 10);
     if (isNaN(id) || id <= 0) {
@@ -137,13 +135,16 @@ router.get('/atur-penilaian/bobot/:mapelId', guruBidangStudiOnly, validateIdPara
 router.put('/atur-penilaian/bobot/:mapelId', guruBidangStudiOnly, validateIdParam('mapelId'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.updateBobotPenilaian));
 
 // ==========================================================================
-// ROUTE: KATEGORI AKADEMIK (CRUD PER MAPEL)
+// ROUTE: KATEGORI AKADEMIK (CRUD + BATCH PER MAPEL)
 // ==========================================================================
 
 router.get('/atur-penilaian/kategori', guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.getKategoriAkademik));
 router.post('/atur-penilaian/kategori', guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.createKategoriAkademik));
 router.put('/atur-penilaian/kategori/:id', guruBidangStudiOnly, validateIdParam('id'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.updateKategoriAkademik));
 router.delete('/atur-penilaian/kategori/:id', guruBidangStudiOnly, validateIdParam('id'), cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.deleteKategoriAkademik));
+
+// ✅ TAMBAH: Batch upsert kategori (hapus semua existing, insert baru)
+router.post('/atur-penilaian/kategori/batch', guruBidangStudiOnly, cekPenilaianStatus, cekAksesMapelGuruBidangStudi, safeHandler(controller.batchUpsertKategoriAkademik));
 
 // ==========================================================================
 // ROUTE: INPUT NILAI & IMPORT EXCEL

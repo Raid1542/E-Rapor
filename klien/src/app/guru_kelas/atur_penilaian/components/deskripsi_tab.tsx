@@ -1,7 +1,7 @@
 /**
  * Nama File: deskripsi_tab.tsx
- * Fungsi: Tab Deskripsi Rata-Rata — tabel & tombol edit.
- *         STRUKTUR 100% IDENTIK dengan kategori_tab.tsx (tanpa minHeight).
+ * Fungsi: Tab Deskripsi Rata-rata untuk GK.
+ *         Khusus PTS, mendukung nilai desimal.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -56,7 +56,6 @@ export const DeskripsiTab = ({ isReadOnly, kategoriList, kategoriLoading, covera
                 </button>
             </div>
 
-            {/* TABEL — Struktur 100% identik kategori_tab.tsx */}
             <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">

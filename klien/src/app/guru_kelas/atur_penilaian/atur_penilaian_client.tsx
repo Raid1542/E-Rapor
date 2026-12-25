@@ -1,8 +1,7 @@
 /**
  * Nama File: atur_penilaian_client.tsx
- * Fungsi: UI Component untuk Atur Penilaian GK.
- *         FIX: Pakai composite key (activeTab-selectedMapel-selectedAspek)
- *         agar animasi fade-in konsisten saat ganti dropdown/tab.
+ * Fungsi: UI Atur Penilaian GK — SERAGAM dengan GBS.
+ *         Beda: 1 dropdown (Mapel) + 4 tabs (Kategori, Kokurikuler, Deskripsi, Bobot).
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -44,7 +43,7 @@ export default function AturPenilaianGKClient() {
             <div className="p-3 sm:p-6">
                 <div className="mb-6 anim-fade-up">
                     <h1 className="text-2xl font-bold tracking-tight text-gray-900">Atur Penilaian <span className="text-orange-600">Guru Kelas</span></h1>
-                    <p className="mt-1 text-sm text-gray-600">Kelola kategori, kokurikuler, deskripsi, dan bobot penilaian untuk kelas Anda</p>
+                    <p className="mt-1 text-sm text-gray-600">Kelola kategori, kokurikuler, deskripsi, dan bobot penilaian</p>
                 </div>
 
                 {hook.isReadOnly && (
@@ -71,41 +70,29 @@ export default function AturPenilaianGKClient() {
 
                 <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                     <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5 sm:px-6">
-                        {(hook.activeTab === "kategori" || hook.activeTab === "bobot") && (
-                            <div>
-                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
-                                <select value={hook.selectedMapel ?? ""} onChange={(e) => { hook.setSelectedMapel(e.target.value ? Number(e.target.value) : null); hook.setSelectedAspek(null); }} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
-                                    <option value="">-- Pilih Mata Pelajaran --</option>
-                                    {hook.mapelList.map((m) => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
-                                </select>
-                            </div>
-                        )}
-                        {hook.activeTab === "kokurikuler" && hook.jenisPenilaianAktif === "PAS" && (
-                            <div>
-                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Aspek Kokurikuler</label>
-                                <select value={hook.selectedAspek ?? ""} onChange={(e) => hook.setSelectedAspek(e.target.value ? Number(e.target.value) : null)} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
-                                    <option value="">-- Pilih Aspek --</option>
-                                    {hook.aspekList.map((a) => <option key={a.id_aspek_kokurikuler} value={a.id_aspek_kokurikuler}>{a.nama}</option>)}
-                                </select>
-                            </div>
-                        )}
+                        {/* ✅ Dropdown Mapel — stabil (tanpa key/animasi) */}
+                        <div className="mb-4">
+                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-700">Mata Pelajaran</label>
+                            <select value={hook.selectedMapel ?? ""} onChange={(e) => { hook.setSelectedMapel(e.target.value ? Number(e.target.value) : null); hook.setSelectedAspek(null); }} className="w-full border rounded-xl px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all duration-200 focus:ring-4 focus:ring-orange-100 focus:border-orange-400 bg-white border-gray-200 hover:border-gray-300">
+                                <option value="">-- Pilih Mata Pelajaran --</option>
+                                {hook.mapelList.map((m) => <option key={m.id_mata_pelajaran} value={m.id_mata_pelajaran}>{m.nama_mapel}</option>)}
+                            </select>
+                        </div>
                     </div>
 
                     <div className="p-4 sm:p-6">
-                        <div className="mb-6 inline-flex gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
+                        {/* ✅ Tab Selector — 4 tabs untuk GK */}
+                        <div className="mb-6 flex flex-wrap gap-1 rounded-xl border border-gray-200 bg-gray-50 p-1">
                             <button onClick={() => hook.handleTabChange("kategori")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "kategori" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><BookOpen size={15} /> Kategori</button>
                             <button onClick={() => hook.handleTabChange("kokurikuler")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "kokurikuler" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><Award size={15} /> Kokurikuler</button>
                             <button onClick={() => hook.handleTabChange("deskripsi")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "deskripsi" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><Award size={15} /> Deskripsi PTS</button>
                             <button onClick={() => hook.handleTabChange("bobot")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${hook.activeTab === "bobot" ? "bg-orange-600 text-white shadow-sm" : "text-gray-700 hover:bg-gray-100"}`}><TrendingUp size={15} /> Bobot</button>
                         </div>
 
-                        {/* ✅ COMPOSITE KEY: remount saat tab/mapel/aspek berubah */}
-                        <div 
-                            key={`${hook.activeTab}-${hook.selectedMapel ?? 'none'}-${hook.selectedAspek ?? 'none'}`}
-                            className="anim-fade-up"
-                        >
+                        {/* ✅ Content — fade-in saat ganti tab/mapel/aspek */}
+                        <div key={`${hook.activeTab}-${hook.selectedMapel ?? 'none'}-${hook.selectedAspek ?? 'none'}`} className="anim-fade-up">
                             {hook.activeTab === "kategori" && <KategoriTab selectedMapel={hook.selectedMapel} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriList} kategoriLoading={hook.kategoriLoading} coverageInfo={hook.coverageInfo} onEditAll={hook.openEditAll} />}
-                            {hook.activeTab === "kokurikuler" && <KokurikulerTab selectedAspek={hook.selectedAspek} aspekList={hook.aspekList} setSelectedAspek={hook.setSelectedAspek} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriKokurikulerList} kategoriLoading={hook.kokurikulerLoading} coverageInfo={hook.coverageKokurikuler} onEditAll={hook.openEditKokurikuler} isPTSActive={hook.jenisPenilaianAktif === "PTS"} />}
+                            {hook.activeTab === "kokurikuler" && <KokurikulerTab selectedAspek={hook.selectedAspek} setSelectedAspek={hook.setSelectedAspek} aspekList={hook.aspekList} isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriKokurikulerList} kategoriLoading={hook.kokurikulerLoading} coverageInfo={hook.coverageKokurikuler} onEditAll={hook.openEditKokurikuler} isPTSActive={hook.jenisPenilaianAktif === "PTS"} />}
                             {hook.activeTab === "deskripsi" && <DeskripsiTab isReadOnly={hook.isReadOnly} kategoriList={hook.kategoriDeskripsiList} kategoriLoading={hook.deskripsiLoading} coverageInfo={hook.coverageDeskripsi} onEditAll={hook.openEditDeskripsi} />}
                             {hook.activeTab === "bobot" && <BobotTab selectedMapel={hook.selectedMapel} jenisPenilaianAktif={hook.jenisPenilaianAktif} isReadOnly={hook.isReadOnly} komponenList={hook.komponenList} bobotList={hook.bobotList} bobotLoading={hook.bobotLoading} onBobotChange={hook.handleBobotChange} onSave={hook.openConfirmSaveBobot} isSaving={hook.isSavingBobot} totalBobot={hook.totalBobot} isBobotValid={hook.isBobotValid} />}
                         </div>

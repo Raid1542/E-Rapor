@@ -1,8 +1,8 @@
-/*
+/**
  * Nama File: notif_modal.tsx
- * Fungsi: Modal notifikasi (success/error/warning/network/confirm).
+ * Fungsi: Modal notifikasi — IDENTIK dengan GK.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 5 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";

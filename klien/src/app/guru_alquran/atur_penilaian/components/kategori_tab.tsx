@@ -1,18 +1,20 @@
-/*
+/**
  * Nama File: kategori_tab.tsx
- * Fungsi: Tab Kategori — tabel & tombol edit (dumb component).
+ * Fungsi: Tab Kategori untuk Guru Al-Qur'an.
+ *         Adaptasi dari GBS: "Kelompok" bukan "Kelas", tambah info jenis penilaian.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
- * Tanggal: 10 Desember 2026
+ * Tanggal: 20 Desember 2026
  */
 
 "use client";
 
 import { BookOpen, Pencil, AlertTriangle } from "lucide-react";
-import { KategoriItem, CoverageInfo } from "./types";
+import { KategoriItem, CoverageInfo, JenisPenilaian } from "./types";
 
 interface KategoriTabProps {
-    selectedKelompok: number | null;
     selectedMapel: number | null;
+    selectedKelompok: number | null;
+    jenisPenilaian: JenisPenilaian | null;
     isReadOnly: boolean;
     kategoriList: KategoriItem[];
     kategoriLoading: boolean;
@@ -20,21 +22,28 @@ interface KategoriTabProps {
     onEditAll: () => void;
 }
 
-export const KategoriTab = ({ selectedKelompok, selectedMapel, isReadOnly, kategoriList, kategoriLoading, coverageInfo, onEditAll }: KategoriTabProps) => {
-    if (selectedKelompok === null || selectedMapel === null) {
+export const KategoriTab = ({ selectedMapel, selectedKelompok, jenisPenilaian, isReadOnly, kategoriList, kategoriLoading, coverageInfo, onEditAll }: KategoriTabProps) => {
+    if (selectedMapel === null || selectedKelompok === null) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-16 text-center anim-scale-in">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                     <BookOpen size={32} className="text-orange-300" />
                 </div>
-                <p className="text-lg font-bold text-gray-500">{selectedKelompok === null ? "Pilih Kelompok" : "Pilih Mata Pelajaran"}</p>
-                <p className="mt-1 text-sm text-gray-400">{selectedKelompok === null ? "Pilih kelompok untuk melihat kategori." : "Pilih mata pelajaran untuk melihat kategori."}</p>
+                <p className="text-lg font-bold text-gray-500">Pilih Mata Pelajaran & Kelompok</p>
+                <p className="mt-1 text-sm text-gray-400">Pilih mapel dan kelompok untuk melihat kategori.</p>
             </div>
         );
     }
 
     return (
         <div>
+            {jenisPenilaian && (
+                <div className="mb-4 flex items-center gap-2 rounded-lg bg-orange-50 px-3 py-2 border border-orange-200">
+                    <span className="text-xs font-bold text-orange-800">Jenis Penilaian:</span>
+                    <span className="text-xs font-bold text-orange-900">{jenisPenilaian}</span>
+                </div>
+            )}
+
             {coverageInfo && !coverageInfo.covered && coverageInfo.gaps && coverageInfo.gaps.length > 0 && (
                 <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 anim-fade-in">
                     <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
@@ -62,15 +71,14 @@ export const KategoriTab = ({ selectedKelompok, selectedMapel, isReadOnly, kateg
             <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-4">
                 <div className="flex items-center gap-2">
                     <BookOpen size={14} className="text-gray-400" />
-                    <p className="text-xs text-gray-600">Menampilkan <strong className="text-gray-900">{kategoriList.length}</strong> kategori</p>
+                    <p className="text-xs text-gray-600">Menampilkan <strong className="text-gray-900">{kategoriList.length}</strong> kategori {jenisPenilaian}</p>
                 </div>
                 <button onClick={onEditAll} disabled={isReadOnly} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${isReadOnly ? "cursor-not-allowed bg-gray-100 text-gray-500" : "bg-orange-600 text-white hover:bg-orange-700"}`}>
                     {isReadOnly ? (<><Pencil size={16} /> Terkunci</>) : (<><Pencil size={16} /> Edit Semua</>)}
                 </button>
             </div>
 
-            {/* TABEL KATEGORI — Seragam dengan input nilai */}
-            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up" style={{ minHeight: '300px' }}>
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
                         <thead>
@@ -97,14 +105,14 @@ export const KategoriTab = ({ selectedKelompok, selectedMapel, isReadOnly, kateg
                                             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
                                                 <BookOpen size={32} className="text-orange-300" />
                                             </div>
-                                            <p className="text-lg font-bold text-gray-500">Belum Ada Kategori</p>
+                                            <p className="text-lg font-bold text-gray-500">Belum Ada Kategori {jenisPenilaian}</p>
                                             <p className="text-sm text-gray-400">Klik "Edit Semua" untuk membuat kategori.</p>
                                         </div>
                                     </td>
                                 </tr>
                             ) : (
                                 kategoriList.slice().sort((a, b) => b.max_nilai - a.max_nilai).map((k, index) => (
-                                    <tr key={k.id_kategori} className="transition-colors duration-150 hover:bg-orange-50/60 row-in" style={{ animationDelay: `${Math.min(index, 8) * 0.04}s` }}>
+                                    <tr key={k.id_kategori} className="transition-colors duration-150 hover:bg-orange-50/60">
                                         <td className="px-4 py-3.5 text-center text-sm font-semibold tabular-nums text-gray-700">{index + 1}</td>
                                         <td className="px-4 py-3.5 text-center">
                                             <span className="inline-block whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">

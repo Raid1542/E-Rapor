@@ -1,9 +1,8 @@
 /**
  * Nama File: useAturPenilaian.ts
- * Fungsi: Custom hook untuk semua logic Atur Penilaian GK.
- *         FIX: contentKey di-increment di AKHIR fetch (bukan awal), agar
- *         animasi fade-in + row-in terjadi pada DATA (bukan spinner).
- *         Ini membuat animasi "ganti mapel/aspek" SAMA dengan "pertama muncul".
+ * Fungsi: Custom hook untuk Atur Penilaian GK.
+ *         Flow: Pilih Mapel → Tampilkan Data (GK otomatis 1 kelas).
+ *         4 Tabs: Kategori, Kokurikuler, Deskripsi, Bobot.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -11,36 +10,21 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
+    API, getHeaders, parseBackendError,
     MapelItem, AspekItem, KomponenPenilaian,
-    KategoriItem, KategoriKokurikulerItem, KategoriDeskripsiItem, BobotItem,
-    CoverageInfo, CoverageAspekInfo,
+    KategoriItem, KategoriKokurikulerItem, KategoriDeskripsiItem,
+    BobotItem, CoverageInfo, CoverageAspekInfo,
     BatchKategoriItem, BatchKokurikulerItem, BatchDeskripsiItem,
 } from "./types";
 import type { ModalConfig } from "./notif_modal";
-
-const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-kelas`;
-
-type TabType = "kategori" | "kokurikuler" | "deskripsi" | "bobot";
-type StatusType = "aktif" | "nonaktif" | "selesai";
-type JenisType = "PTS" | "PAS" | null;
-
-const getHeaders = () => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-};
-
-const parseBackendError = async (res: Response): Promise<{ message: string }> => {
-    try { const data = await res.json(); return { message: data.message || "Terjadi kesalahan" }; }
-    catch { return { message: "Gagal memproses response dari server" }; }
-};
 
 export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const router = useRouter();
 
     // ====== STATE: Periode ======
-    const [jenisPenilaianAktif, setJenisPenilaianAktif] = useState<JenisType>(null);
-    const [statusPTS, setStatusPTS] = useState<StatusType>("nonaktif");
-    const [statusPAS, setStatusPAS] = useState<StatusType>("nonaktif");
+    const [jenisPenilaianAktif, setJenisPenilaianAktif] = useState<"PTS" | "PAS" | null>(null);
+    const [statusPTS, setStatusPTS] = useState<"aktif" | "nonaktif" | "selesai">("nonaktif");
+    const [statusPAS, setStatusPAS] = useState<"aktif" | "nonaktif" | "selesai">("nonaktif");
     const [loading, setLoading] = useState(true);
 
     const isPeriodNotOpen = statusPTS === "nonaktif" && statusPAS === "nonaktif";
@@ -49,14 +33,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const isPeriodLockedFlag = isPeriodLocked;
 
     // ====== STATE: Tab & Data ======
-    const [activeTab, setActiveTab] = useState<TabType>("kategori");
+    const [activeTab, setActiveTab] = useState<"kategori" | "kokurikuler" | "deskripsi" | "bobot">("kategori");
     const [mapelList, setMapelList] = useState<MapelItem[]>([]);
     const [aspekList, setAspekList] = useState<AspekItem[]>([]);
     const [komponenList, setKomponenList] = useState<KomponenPenilaian[]>([]);
     const [selectedMapel, setSelectedMapel] = useState<number | null>(null);
     const [selectedAspek, setSelectedAspek] = useState<number | null>(null);
-    // ✅ Pemicu animasi — di-increment di AKHIR fetch (bukan awal)
-    const [contentKey, setContentKey] = useState(0);
 
     // ====== STATE: Kategori Akademik ======
     const [kategoriList, setKategoriList] = useState<KategoriItem[]>([]);
@@ -68,7 +50,7 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const [kokurikulerLoading, setKokurikulerLoading] = useState(false);
     const [coverageKokurikuler, setCoverageKokurikuler] = useState<CoverageAspekInfo | null>(null);
 
-    // ====== STATE: Deskripsi ======
+    // ====== STATE: Deskripsi Rata-rata ======
     const [kategoriDeskripsiList, setKategoriDeskripsiList] = useState<KategoriDeskripsiItem[]>([]);
     const [deskripsiLoading, setDeskripsiLoading] = useState(false);
     const [coverageDeskripsi, setCoverageDeskripsi] = useState<CoverageInfo | null>(null);
@@ -97,6 +79,10 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const [originalKategoriDeskripsi, setOriginalKategoriDeskripsi] = useState<BatchDeskripsiItem[]>([]);
     const [isSavingDeskripsi, setIsSavingDeskripsi] = useState(false);
 
+    // ====== HELPER: nama mapel untuk pesan ======
+    const namaMapel = mapelList.find(m => m.id_mata_pelajaran === selectedMapel)?.nama_mapel || "mapel ini";
+    const selectedAspekName = aspekList.find(a => a.id_aspek_kokurikuler === selectedAspek)?.nama || "";
+
     // ====== EFFECT: Fetch Data Awal ======
     useEffect(() => {
         const fetchData = async () => {
@@ -111,17 +97,16 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
                     fetch(`${API}/atur-penilaian/mapel-wajib`, { headers }),
                     fetch(`${API}/atur-penilaian/aspek-kokurikuler`, { headers }),
                 ]);
-                if (!taRes.ok || !komponenRes.ok) {
-                    const errRes = !taRes.ok ? taRes : komponenRes;
+                if (!taRes.ok || !komponenRes.ok || !mapelRes.ok || !aspekRes.ok) {
+                    const errRes = !taRes.ok ? taRes : !komponenRes.ok ? komponenRes : !mapelRes.ok ? mapelRes : aspekRes;
                     const err = await parseBackendError(errRes);
                     throw new Error(err.message);
                 }
-                const [taData, komponenData, mapelData, aspekData] = await Promise.all([
+                const [taJson, kompJson, mapelJson, aspekJson] = await Promise.all([
                     taRes.json(), komponenRes.json(), mapelRes.json(), aspekRes.json(),
                 ]);
-
-                if (taData.success) {
-                    const d = taData.data;
+                if (taJson.success) {
+                    const d = taJson.data;
                     setStatusPTS(d.status_pts || "nonaktif");
                     setStatusPAS(d.status_pas || "nonaktif");
                     if (d.status_pts === "aktif") setJenisPenilaianAktif("PTS");
@@ -130,24 +115,29 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
                     else if (d.status_pas === "selesai") setJenisPenilaianAktif("PAS");
                     else setJenisPenilaianAktif(null);
                 }
-                setKomponenList(komponenData.data || []);
-                setMapelList((mapelData.data || []).map((m: any) => ({
-                    id_mata_pelajaran: m.id_mata_pelajaran ?? m.mapel_id ?? m.id,
-                    nama_mapel: m.nama_mapel ?? m.nama ?? "",
+                setKomponenList(kompJson.data || []);
+                setMapelList((mapelJson.data || []).map((m: any) => ({
+                    id_mata_pelajaran: m.id_mata_pelajaran, nama_mapel: m.nama_mapel, kode_mapel: m.kode_mapel,
                 })));
-                setAspekList((aspekData.data || []).map((a: any) => ({
-                    id_aspek_kokurikuler: a.id_aspek_kokurikuler ?? a.id,
-                    kode: a.kode ?? "",
-                    nama: a.nama ?? "",
+                setAspekList((aspekJson.data || []).map((a: any) => ({
+                    id_aspek_kokurikuler: a.id_aspek_kokurikuler, kode: a.kode, nama: a.nama,
                 })));
             } catch (err: any) {
                 showModal({ type: "network", title: "Koneksi Gagal", message: err.message || "Gagal memuat data." });
-            } finally {
-                setLoading(false);
-            }
+            } finally { setLoading(false); }
         };
         fetchData();
     }, [router, showModal]);
+
+    // ====== AUTO-SELECT Mutaba'ah saat PTS aktif ======
+    useEffect(() => {
+        if (jenisPenilaianAktif === "PTS" && aspekList.length > 0) {
+            const mutabaah = aspekList.find(a => a.kode === "MUTABAAH_YAUMIYAH");
+            if (mutabaah && selectedAspek !== mutabaah.id_aspek_kokurikuler) {
+                setSelectedAspek(mutabaah.id_aspek_kokurikuler);
+            }
+        }
+    }, [jenisPenilaianAktif, aspekList, selectedAspek]);
 
     // ====== FETCH: Kategori Akademik ======
     const fetchKategori = useCallback(async () => {
@@ -163,10 +153,7 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             })));
             setCoverageInfo(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally {
-            setKategoriLoading(false);
-            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap (bukan saat loading)
-        }
+        finally { setKategoriLoading(false); }
     }, [selectedMapel, jenisPenilaianAktif, showModal]);
 
     useEffect(() => { if (activeTab === "kategori") fetchKategori(); }, [activeTab, fetchKategori]);
@@ -187,24 +174,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             setKategoriKokurikulerList(allKategori.filter((k: KategoriKokurikulerItem) => k.id_aspek_kokurikuler === selectedAspek));
             setCoverageKokurikuler(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally {
-            setKokurikulerLoading(false);
-            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
-        }
+        finally { setKokurikulerLoading(false); }
     }, [selectedAspek, jenisPenilaianAktif, showModal]);
-
-    useEffect(() => {
-        if (jenisPenilaianAktif === "PTS" && aspekList.length > 0) {
-            const mutabaah = aspekList.find(a => a.kode === "MUTABAAH_YAUMIYAH");
-            if (mutabaah && selectedAspek !== mutabaah.id_aspek_kokurikuler) {
-                setSelectedAspek(mutabaah.id_aspek_kokurikuler);
-            }
-        }
-    }, [jenisPenilaianAktif, aspekList, selectedAspek]);
 
     useEffect(() => { if (activeTab === "kokurikuler") fetchKategoriKokurikuler(); }, [activeTab, fetchKategoriKokurikuler]);
 
-    // ====== FETCH: Deskripsi ======
+    // ====== FETCH: Deskripsi Rata-rata ======
     const fetchDeskripsi = useCallback(async () => {
         setDeskripsiLoading(true); setCoverageDeskripsi(null);
         try {
@@ -217,10 +192,7 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             })));
             setCoverageDeskripsi(data.coverage || null);
         } catch (err: any) { showModal({ type: "error", title: "Gagal Memuat", message: err.message }); }
-        finally {
-            setDeskripsiLoading(false);
-            setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
-        }
+        finally { setDeskripsiLoading(false); }
     }, [showModal]);
 
     useEffect(() => { if (activeTab === "deskripsi") fetchDeskripsi(); }, [activeTab, fetchDeskripsi]);
@@ -242,27 +214,22 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
                     : list;
                 setBobotList(finalList);
             } catch (err: any) { showModal({ type: "network", title: "Koneksi Gagal", message: err.message }); }
-            finally {
-                setBobotLoading(false);
-                setContentKey(prev => prev + 1); // ✅ ANIMASI: saat DATA siap
-            }
+            finally { setBobotLoading(false); }
         };
         fetchBobot();
     }, [activeTab, selectedMapel, jenisPenilaianAktif, komponenList, showModal]);
 
     // ====== HANDLER: Tab Change ======
-    const handleTabChange = (tab: TabType) => {
+    const handleTabChange = (tab: "kategori" | "kokurikuler" | "deskripsi" | "bobot") => {
         if (tab === activeTab) return;
         setKategoriList([]); setCoverageInfo(null);
         setKategoriKokurikulerList([]); setCoverageKokurikuler(null);
         setKategoriDeskripsiList([]); setCoverageDeskripsi(null);
         setBobotList([]);
         setActiveTab(tab);
-        // ✅ Increment DIHAPUS di sini — biarkan fetch di akhir yang memicu animasi
-        //    (supaya animasi terjadi pada DATA, bukan pada loading/guard)
     };
 
-    // ====== HANDLER: Akademik ======
+    // ====== HANDLER: Kategori Akademik ======
     const openEditAll = () => {
         if (isReadOnly) { showModal({ type: "warning", title: "Mode Baca Saja", message: "Periode penilaian belum aktif atau sudah selesai." }); return; }
         const existing = kategoriList.map((k) => ({ id: k.id, min_nilai: Math.round(k.min_nilai), max_nilai: Math.round(k.max_nilai), deskripsi: k.deskripsi, isNew: false })).sort((a, b) => b.max_nilai - a.max_nilai);
@@ -276,13 +243,13 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const openConfirmSave = () => {
         const validateBatch = (batch: BatchKategoriItem[]) => {
             const errors: string[] = [];
-            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+            if (batch.length === 0) return { valid: false, errors: ["Tambahkan minimal 1 kategori."] };
             batch.forEach((k, i) => {
                 if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
                 else {
                     if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
-                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
-                    if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Range minimal 3 poin.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min < Max.`);
+                    else if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Rentang minimal 3 poin.`);
                 }
                 if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
             });
@@ -290,10 +257,9 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             const overlapDetails: string[] = [];
             for (let i = 0; i < sorted.length; i++) {
                 for (let j = i + 1; j < sorted.length; j++) {
-                    const a = sorted[i];
-                    const b = sorted[j];
+                    const a = sorted[i]; const b = sorted[j];
                     if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
-                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}–${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}–${b.max_nilai})`);
                     }
                 }
             }
@@ -305,15 +271,16 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             return { valid: errors.length === 0, errors };
         };
         const v = validateBatch(editKategori);
-        if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
+        if (!v.valid) { showModal({ type: "warning", title: "Ada Masalah", message: v.errors.join("\n") }); return; }
         const hasChanges = originalKategori.length === 0 || editKategori.length !== originalKategori.length ||
             editKategori.some((k, i) => k.min_nilai !== originalKategori[i].min_nilai || k.max_nilai !== originalKategori[i].max_nilai || k.deskripsi.trim() !== originalKategori[i].deskripsi.trim());
         if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama dengan sebelumnya." }); return; }
-        showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategori.length} kategori?`, onConfirm: executeSaveKategori });
+        showModal({ type: "confirm", title: "Konfirmasi Simpan", message: `Simpan ${editKategori.length} kategori untuk ${namaMapel}?`, onConfirm: executeSaveKategori });
     };
 
     const executeSaveKategori = async () => {
         if (selectedMapel === null) return;
+        const jumlah = editKategori.length;
         setIsSaving(true);
         try {
             const res = await fetch(`${API}/atur-penilaian/kategori-akademik/batch?jenis=${jenisPenilaianAktif || "PTS"}`, {
@@ -321,11 +288,14 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
                 body: JSON.stringify({ mapel_id: selectedMapel, categories: editKategori.map((k) => ({ min_nilai: k.min_nilai, max_nilai: k.max_nilai, deskripsi: k.deskripsi.trim() })) }),
             });
             const result = await res.json();
-            if (!res.ok) throw new Error(result.message);
+            if (!res.ok) throw new Error(result.message || "Server menolak permintaan.");
             closeEdit();
-            setTimeout(() => showModal({ type: "success", title: "Berhasil!", message: `${editKategori.length} kategori disimpan.` }), 250);
+            setTimeout(() => showModal({ type: "success", title: "Berhasil Disimpan!", message: `${jumlah} kategori untuk ${namaMapel} berhasil disimpan.` }), 400);
             fetchKategori();
-        } catch (err: any) { showModal({ type: "error", title: "Gagal", message: err.message }); }
+        } catch (err: any) {
+            closeEdit();
+            setTimeout(() => showModal({ type: "error", title: "Gagal Menyimpan", message: err.message || "Terjadi kesalahan." }), 400);
+        }
         finally { setIsSaving(false); }
     };
 
@@ -345,13 +315,13 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
         const validateBatch = (batch: BatchKokurikulerItem[]) => {
             const errors: string[] = [];
             const validGrades = ["A", "B", "C", "D", "E"];
-            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 grade."] };
+            if (batch.length === 0) return { valid: false, errors: ["Tambahkan minimal 1 grade."] };
             batch.forEach((k, i) => {
                 if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
                 else {
                     if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
-                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
-                    if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Range minimal 3 poin.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min < Max.`);
+                    else if (k.max_nilai - k.min_nilai < 3) errors.push(`Baris ${i + 1}: Rentang minimal 3 poin.`);
                 }
                 if (!k.grade || !validGrades.includes(k.grade.toUpperCase())) errors.push(`Baris ${i + 1}: Grade harus A-E.`);
                 if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
@@ -363,10 +333,9 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             const overlapDetails: string[] = [];
             for (let i = 0; i < sorted.length; i++) {
                 for (let j = i + 1; j < sorted.length; j++) {
-                    const a = sorted[i];
-                    const b = sorted[j];
+                    const a = sorted[i]; const b = sorted[j];
                     if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
-                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}–${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}–${b.max_nilai})`);
                     }
                 }
             }
@@ -378,11 +347,11 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             return { valid: errors.length === 0, errors };
         };
         const v = validateBatch(editKategoriKokurikuler);
-        if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
+        if (!v.valid) { showModal({ type: "warning", title: "Ada Masalah", message: v.errors.join("\n") }); return; }
         const hasChanges = originalKategoriKokurikuler.length === 0 || editKategoriKokurikuler.length !== originalKategoriKokurikuler.length ||
             editKategoriKokurikuler.some((k, i) => k.min_nilai !== originalKategoriKokurikuler[i].min_nilai || k.max_nilai !== originalKategoriKokurikuler[i].max_nilai || k.grade !== originalKategoriKokurikuler[i].grade || k.deskripsi.trim() !== originalKategoriKokurikuler[i].deskripsi.trim());
         if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
-        showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategoriKokurikuler.length} grade?`, onConfirm: executeSaveKokurikuler });
+        showModal({ type: "confirm", title: "Konfirmasi", message: `Simpan ${editKategoriKokurikuler.length} grade untuk ${selectedAspekName}?`, onConfirm: executeSaveKokurikuler });
     };
 
     const executeSaveKokurikuler = async () => {
@@ -396,9 +365,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             const result = await res.json();
             if (!res.ok) throw new Error(result.message);
             closeEditKokurikuler();
-            setTimeout(() => showModal({ type: "success", title: "Berhasil!", message: result.message }), 250);
+            setTimeout(() => showModal({ type: "success", title: "Berhasil!", message: result.message || `${editKategoriKokurikuler.length} grade disimpan.` }), 400);
             fetchKategoriKokurikuler();
-        } catch (err: any) { showModal({ type: "error", title: "Gagal", message: err.message }); }
+        } catch (err: any) {
+            closeEditKokurikuler();
+            setTimeout(() => showModal({ type: "error", title: "Gagal", message: err.message }), 400);
+        }
         finally { setIsSavingKokurikuler(false); }
     };
 
@@ -416,12 +388,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const openConfirmSaveDeskripsi = () => {
         const validateBatch = (batch: BatchDeskripsiItem[]) => {
             const errors: string[] = [];
-            if (batch.length === 0) return { valid: false, errors: ["Minimal harus ada 1 kategori."] };
+            if (batch.length === 0) return { valid: false, errors: ["Tambahkan minimal 1 kategori."] };
             batch.forEach((k, i) => {
                 if (isNaN(k.min_nilai) || isNaN(k.max_nilai)) errors.push(`Baris ${i + 1}: Nilai min/max harus angka.`);
                 else {
                     if (k.min_nilai < 0 || k.max_nilai > 100) errors.push(`Baris ${i + 1}: Nilai harus 0-100.`);
-                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min harus < Max.`);
+                    if (k.min_nilai >= k.max_nilai) errors.push(`Baris ${i + 1}: Min < Max.`);
                 }
                 if (!k.deskripsi || k.deskripsi.trim().length < 3) errors.push(`Baris ${i + 1}: Deskripsi minimal 3 karakter.`);
             });
@@ -429,10 +401,9 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             const overlapDetails: string[] = [];
             for (let i = 0; i < sorted.length; i++) {
                 for (let j = i + 1; j < sorted.length; j++) {
-                    const a = sorted[i];
-                    const b = sorted[j];
+                    const a = sorted[i]; const b = sorted[j];
                     if (a.min_nilai <= b.max_nilai && a.max_nilai >= b.min_nilai) {
-                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}-${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}-${b.max_nilai})`);
+                        overlapDetails.push(`Baris ${i + 1} (${a.min_nilai}–${a.max_nilai}) dan baris ${j + 1} (${b.min_nilai}–${b.max_nilai})`);
                     }
                 }
             }
@@ -444,7 +415,7 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             return { valid: errors.length === 0, errors };
         };
         const v = validateBatch(editKategoriDeskripsi);
-        if (!v.valid) { showModal({ type: "warning", title: "Validasi Gagal", message: v.errors.join("\n") }); return; }
+        if (!v.valid) { showModal({ type: "warning", title: "Ada Masalah", message: v.errors.join("\n") }); return; }
         const hasChanges = originalKategoriDeskripsi.length === 0 || editKategoriDeskripsi.length !== originalKategoriDeskripsi.length ||
             editKategoriDeskripsi.some((k, i) => k.min_nilai !== originalKategoriDeskripsi[i].min_nilai || k.max_nilai !== originalKategoriDeskripsi[i].max_nilai || k.deskripsi.trim() !== originalKategoriDeskripsi[i].deskripsi.trim());
         if (!hasChanges) { showModal({ type: "warning", title: "Tidak Ada Perubahan", message: "Data sama." }); return; }
@@ -461,9 +432,12 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
             const result = await res.json();
             if (!res.ok) throw new Error(result.message);
             closeEditDeskripsi();
-            setTimeout(() => showModal({ type: "success", title: "Berhasil!", message: result.message }), 250);
+            setTimeout(() => showModal({ type: "success", title: "Berhasil!", message: result.message || `${editKategoriDeskripsi.length} deskripsi disimpan.` }), 400);
             fetchDeskripsi();
-        } catch (err: any) { showModal({ type: "error", title: "Gagal", message: err.message }); }
+        } catch (err: any) {
+            closeEditDeskripsi();
+            setTimeout(() => showModal({ type: "error", title: "Gagal", message: err.message }), 400);
+        }
         finally { setIsSavingDeskripsi(false); }
     };
 
@@ -479,9 +453,9 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
     const isBobotValid = jenisPenilaianAktif === "PTS" ? true : Math.abs(totalBobot - 100) < 0.01;
 
     const openConfirmSaveBobot = () => {
-        if (jenisPenilaianAktif === "PTS") { showModal({ type: "warning", title: "PTS Aktif", message: "Bobot tidak dapat diubah saat PTS." }); return; }
-        if (!isBobotValid) { showModal({ type: "warning", title: "Total Salah", message: `Total harus 100%. Saat ini: ${totalBobot.toFixed(2)}%` }); return; }
-        showModal({ type: "confirm", title: "Konfirmasi", message: "Simpan bobot ini?", onConfirm: executeSaveBobot });
+        if (jenisPenilaianAktif === "PTS") { showModal({ type: "warning", title: "PTS Aktif", message: "Bobot otomatis PTS = 100% saat periode PTS aktif." }); return; }
+        if (!isBobotValid) { showModal({ type: "warning", title: "Total Bobot Salah", message: `Total harus 100%. Saat ini ${totalBobot.toFixed(2)}%.` }); return; }
+        showModal({ type: "confirm", title: "Konfirmasi Simpan", message: `Simpan bobot untuk ${namaMapel}?`, onConfirm: executeSaveBobot });
     };
 
     const executeSaveBobot = async () => {
@@ -490,20 +464,20 @@ export function useAturPenilaian(showModal: (cfg: ModalConfig) => void) {
         try {
             const res = await fetch(`${API}/atur-penilaian/bobot/${selectedMapel}`, { method: "PUT", headers: getHeaders(), body: JSON.stringify({ bobot_list: bobotList }) });
             const result = await res.json();
-            if (res.ok) showModal({ type: "success", title: "Berhasil!", message: result.message || "Bobot disimpan." });
-            else showModal({ type: "error", title: "Gagal", message: result.message || "Gagal menyimpan." });
-        } catch { showModal({ type: "network", title: "Gagal", message: "Gagal menyimpan bobot." }); }
+            setTimeout(() => {
+                if (res.ok) showModal({ type: "success", title: "Berhasil Disimpan!", message: `Bobot untuk ${namaMapel} berhasil disimpan.` });
+                else showModal({ type: "error", title: "Gagal Menyimpan", message: result.message || "Terjadi kesalahan." });
+            }, 400);
+        } catch {
+            setTimeout(() => showModal({ type: "network", title: "Koneksi Gagal", message: "Tidak dapat terhubung ke server." }), 400);
+        }
         finally { setIsSavingBobot(false); }
     };
-
-    // ====== COMPUTED ======
-    const selectedAspekName = aspekList.find((a) => a.id_aspek_kokurikuler === selectedAspek)?.nama || "";
 
     // ====== RETURN ======
     return {
         jenisPenilaianAktif, statusPTS, statusPAS, loading, isReadOnly, isPeriodLocked: isPeriodLockedFlag,
         activeTab, mapelList, aspekList, komponenList, selectedMapel, selectedAspek,
-        contentKey, // ✅ export untuk animasi
         setSelectedMapel, setSelectedAspek,
         kategoriList, kategoriLoading, coverageInfo,
         kategoriKokurikulerList, kokurikulerLoading, coverageKokurikuler,

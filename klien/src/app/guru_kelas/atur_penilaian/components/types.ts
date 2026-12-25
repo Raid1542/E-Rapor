@@ -1,13 +1,23 @@
 /**
  * Nama File: types.ts
  * Fungsi: Tipe data untuk Atur Penilaian GK.
+ *         Adaptasi dari GBS: 1 dropdown (Mapel) + 4 tabs.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
 
+export const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/guru-kelas`;
+
+// ====== KONSTANTA ======
+export type JenisPenilaian = "PTS" | "PAS";
+export type StatusPeriode = "aktif" | "nonaktif" | "selesai";
+export type TabType = "kategori" | "kokurikuler" | "deskripsi" | "bobot";
+
+// ====== TIPE DATA ======
 export interface MapelItem {
     id_mata_pelajaran: number;
     nama_mapel: string;
+    kode_mapel?: string;
 }
 
 export interface AspekItem {
@@ -27,7 +37,7 @@ export interface KategoriItem {
     min_nilai: number;
     max_nilai: number;
     deskripsi: string;
-    urutan: number;
+    urutan?: number;
 }
 
 export interface KategoriKokurikulerItem {
@@ -37,7 +47,7 @@ export interface KategoriKokurikulerItem {
     max_nilai: number;
     grade: string;
     deskripsi: string;
-    urutan: number;
+    urutan?: number;
 }
 
 export interface KategoriDeskripsiItem {
@@ -45,7 +55,7 @@ export interface KategoriDeskripsiItem {
     min_nilai: number;
     max_nilai: number;
     deskripsi: string;
-    urutan: number;
+    urutan?: number;
 }
 
 export interface BobotItem {
@@ -87,3 +97,18 @@ export interface BatchDeskripsiItem {
     deskripsi: string;
     isNew?: boolean;
 }
+
+// ====== HELPERS ======
+export const getHeaders = () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+    return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+};
+
+export const parseBackendError = async (res: Response): Promise<{ message: string; code?: string }> => {
+    try {
+        const data = await res.json();
+        return { message: data.message || "Terjadi kesalahan", code: data.code };
+    } catch {
+        return { message: "Gagal memproses response dari server" };
+    }
+};

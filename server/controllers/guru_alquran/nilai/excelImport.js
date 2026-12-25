@@ -1,8 +1,10 @@
 /*
  * Nama File: excelImport.js
  * Fungsi: Parsing & import nilai dari Excel untuk Al-Qur'an.
+ *         FIX: Return structured errors untuk generate CSV di frontend.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 4 Desember 2026
+ * Update: 20 Des 2026 - Errors return structured data (row, nis, nama, komponen, nilai, alasan)
  */
 
 const ExcelJS = require("exceljs");
@@ -73,7 +75,27 @@ const adaNilaiDiFile = (data, dataStartIndex, headers, komponenBolehUpdate) => {
     return false;
 };
 
-// Proses 1 baris siswa (validasi + simpan nilai)
+// ✅ VALIDASI NILAI CELL — Return structured (seragam dengan GBS)
+const validateNilaiCell = (nilaiStr, namaKomponen) => {
+    const nilai = parseFloat(nilaiStr);
+    if (isNaN(nilai))
+        return {
+            error: true,
+            alasan: "Bukan angka valid",
+            nilaiRaw: nilaiStr,
+            komponen: namaKomponen,
+        };
+    if (nilai < 0 || nilai > 100)
+        return {
+            error: true,
+            alasan: `Nilai ${nilai} di luar rentang 0-100`,
+            nilaiRaw: nilaiStr,
+            komponen: namaKomponen,
+        };
+    return { error: false, nilaiBulat: Math.floor(nilai), komponen: namaKomponen };
+};
+
+// ✅ PROSES 1 BARIS — Return structured error/warning (seragam dengan GBS)
 const processRow = async ({
     row,
     rowIndex,
@@ -95,12 +117,26 @@ const processRow = async ({
     if (!nis)
         return {
             skipped: true,
-            warning: `Baris ${rowIndex}: NIS kosong untuk "${namaSiswa}".`,
+            warning: {
+                row: rowIndex,
+                nis: "-",
+                nama: namaSiswa,
+                komponen: "-",
+                nilai: null,
+                alasan: "NIS kosong",
+            },
         };
     if (nisDiproses.has(nis))
         return {
             skipped: true,
-            warning: `Baris ${rowIndex}: NIS "${nis}" DUPLIKAT.`,
+            warning: {
+                row: rowIndex,
+                nis,
+                nama: namaSiswa,
+                komponen: "-",
+                nilai: null,
+                alasan: "NIS duplikat di file Excel",
+            },
         };
     nisDiproses.add(nis);
 
@@ -108,7 +144,14 @@ const processRow = async ({
     if (!siswa)
         return {
             skipped: true,
-            error: `Baris ${rowIndex}: Siswa dengan NIS "${nis}" tidak ditemukan.`,
+            error: {
+                row: rowIndex,
+                nis,
+                nama: namaSiswa,
+                komponen: "-",
+                nilai: null,
+                alasan: "NIS tidak ditemukan di kelompok ini",
+            },
         };
 
     const siswaId = siswa.id_siswa;
@@ -122,19 +165,23 @@ const processRow = async ({
         const nilaiStr = String(row[headerIdx] || "").trim();
         if (nilaiStr === "" || nilaiStr === "-") continue;
 
-        const nilai = parseFloat(nilaiStr);
-        if (isNaN(nilai))
+        // ✅ Gunakan validateNilaiCell (structured)
+        const validasi = validateNilaiCell(nilaiStr, k.nama_komponen);
+        if (validasi.error) {
             return {
                 skipped: true,
-                error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": bukan angka valid.`,
+                error: {
+                    row: rowIndex,
+                    nis,
+                    nama: namaSiswa,
+                    komponen: validasi.komponen,
+                    nilai: validasi.nilaiRaw,
+                    alasan: validasi.alasan,
+                },
             };
-        if (nilai < 0 || nilai > 100)
-            return {
-                skipped: true,
-                error: `Baris ${rowIndex}, Kolom "${k.nama_komponen}": Nilai ${nilai} di luar rentang 0-100.`,
-            };
+        }
 
-        const nilaiBulat = Math.floor(nilai);
+        const nilaiBulat = validasi.nilaiBulat;
         const [checkExisting] = await connection.execute(
             `SELECT 1 FROM nilai_detail WHERE siswa_id = ? AND mapel_id = ? AND komponen_id = ? AND tahun_ajaran_id = ?`,
             [siswaId, mapelIdNum, k.id_komponen, semesterId],
@@ -191,7 +238,7 @@ const hitungDanSimpanRapor = async ({
         connection,
     );
 
-    // 🔧 FIX: Fallback bobot PTS = 100% jika DB kosong (sama seperti simpanNilaiKomponenBanyak)
+    // 🔧 FIX: Fallback bobot PTS = 100% jika DB kosong
     if (jenis === "PTS" && bobotRows.length === 0) {
         const komponenList = await model.getKomponenPenilaian();
         const ptsKomponen = komponenList.find((k) =>
@@ -331,11 +378,12 @@ exports.importNilaiFromExcel = async ({
                 nisDiproses,
             });
 
+            // ✅ IDENTIK dengan GBS — langsung push structured object
             if (result.error) {
-                errors.push({ row: i + 1, message: result.error });
+                errors.push(result.error);
                 skippedCount++;
             } else if (result.warning) {
-                warnings.push({ row: i + 1, message: result.warning });
+                warnings.push(result.warning);
                 skippedCount++;
             } else if (result.saved) {
                 successCount++;
@@ -382,8 +430,10 @@ exports.importNilaiFromExcel = async ({
                 dilewati: skippedCount,
                 total_nilai_disimpan: totalNilaiDisimpan,
                 total_nilai_diupdate: totalNilaiDiupdate,
-                errors: errors.length > 0 ? errors.slice(0, 20) : null,
-                warnings: warnings.length > 0 ? warnings : null,
+                // ✅ IDENTIK dengan GBS — structured errors + periode
+                errors: errors.length > 0 ? errors.slice(0, 50) : null,
+                warnings: warnings.length > 0 ? warnings.slice(0, 10) : null,
+                periode: jenis,  // ✅ TAMBAH: untuk nama file CSV di frontend
             },
         };
     } catch (err) {

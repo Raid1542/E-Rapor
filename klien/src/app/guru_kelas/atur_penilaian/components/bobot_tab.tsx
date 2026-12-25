@@ -1,9 +1,7 @@
 /**
  * Nama File: bobot_tab.tsx
- * Fungsi: Tab Bobot — input bobot per komponen.
- *         FIX: Guard "pilih mapel" disamakan PERSIS dengan kategori_tab.tsx
- *         (bg-gray-50, py-16, icon box, TANPA minHeight). Loading & empty
- *         dibungkus kartu putih agar "rasa" sama dengan tabel kategori.
+ * Fungsi: Tab Bobot untuk GK.
+ *         Adaptasi dari GBS: tidak ada selectedKelas.
  * Pembuat: Raid Aqil Athallah - NIM: 3312401022
  * Tanggal: 20 Desember 2026
  */
@@ -28,7 +26,6 @@ interface BobotTabProps {
 }
 
 export const BobotTab = ({ selectedMapel, jenisPenilaianAktif, isReadOnly, komponenList, bobotList, bobotLoading, onBobotChange, onSave, isSaving, totalBobot, isBobotValid }: BobotTabProps) => {
-    // ✅ Guard: belum pilih mapel → dashed box IDENTIK dengan kategori_tab.tsx
     if (selectedMapel === null) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 py-16 text-center anim-scale-in">
@@ -36,7 +33,7 @@ export const BobotTab = ({ selectedMapel, jenisPenilaianAktif, isReadOnly, kompo
                     <TrendingUp size={32} className="text-orange-300" />
                 </div>
                 <p className="text-lg font-bold text-gray-500">Pilih Mata Pelajaran</p>
-                <p className="mt-1 text-sm text-gray-400">Pilih mata pelajaran untuk melihat bobot penilaian.</p>
+                <p className="mt-1 text-sm text-gray-400">Pilih mapel untuk melihat bobot penilaian.</p>
             </div>
         );
     }
@@ -54,7 +51,6 @@ export const BobotTab = ({ selectedMapel, jenisPenilaianAktif, isReadOnly, kompo
                 </div>
             )}
 
-            {/* ✅ Loading: dibungkus kartu putih, py-24 (sama seperti tabel kategori) */}
             {bobotLoading ? (
                 <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                     <div className="py-24 text-center">
@@ -66,7 +62,6 @@ export const BobotTab = ({ selectedMapel, jenisPenilaianAktif, isReadOnly, kompo
                 </div>
             ) : (
                 <div className="space-y-3">
-                    {/* ✅ Empty: komponen/bobot belum ada → pesan di dalam kartu */}
                     {bobotList.length === 0 ? (
                         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm anim-fade-up">
                             <div className="py-24 text-center">
